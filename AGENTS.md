@@ -8,7 +8,7 @@ Shared instructions for AI coding agents working in this repository. These instr
 - **Description:** Web app that gamifies Scrum for a student camp. Players are grouped into teams ("มกุล" 0–9) that earn points from activity check-ins and achievements, spend them in a shop, and compete on a leaderboard. ScrumMaster/Administrator manage the game. The project is being **rewritten from a legacy CodeIgniter 3 app to Next.js fullstack**; the legacy code in `legacy/` is the behavioral reference. v1 goal is feature parity with the legacy app (fixing its known bugs), built as a public portfolio project; better UX/UI comes after parity.
 - **Core Features:** Login and role-based access (teams, team mentors, ProductOwner, ScrumMaster, Administrator); activity check-in within date/time windows; team points from achievements; shop with item types (Common / Daily / Special) and an item-use approval flow; team and individual leaderboard; Kanban board and work assignment; admin management for users (incl. CSV import), groups, roles, activities, achievements, shop, work; activity and achievement reports.
 - **Requirements:** `docs/legacy-context.md` (legacy architecture, roles, game logic, known bugs) and `legacy/database/schema.sql` (legacy schema, no data)
-- **Plan:** `docs/handoff.md` (decisions so far and next steps); design doc `docs/superpowers/specs/2026-11-28-nextjs-rewrite-design.md` (approved); slice 1 implementation plan `docs/superpowers/plans/2026-11-28-slice-1-scaffold-auth.md` (slice 1 implemented); slice 2 implementation plan `docs/superpowers/plans/2026-11-28-slice-2-activities-checkin.md` (slice 2 implemented); plans for later slices not yet written
+- **Plan:** `docs/handoff.md` (decisions so far and next steps); design doc `docs/superpowers/specs/2026-11-28-nextjs-rewrite-design.md` (approved); slice 1 implementation plan `docs/superpowers/plans/2026-11-28-slice-1-scaffold-auth.md` (slice 1 implemented); slice 2 implementation plan `docs/superpowers/plans/2026-11-28-slice-2-activities-checkin.md` (slice 2 implemented); slice 3 implementation plan `docs/superpowers/plans/2026-11-28-slice-3-points-achievements.md` (slice 3 implemented); plans for later slices not yet written
 - **Constraints:** The repo is public. Never commit real personal data (names, student IDs, passwords or hashes, photos); use fictional demo data only.
 
 ## Tech Stack
@@ -117,14 +117,16 @@ scrumification/
         admin/            # Admin layout and page
           users/          # User management page, server actions and form components
           activities/     # Activity management page, server actions and form components
+          achievements/   # Achievement management page, server actions and form components
+          special-awards/ # Special award (give / revoke) page and server actions
         check-in/         # Check-in page, server action and check-in button
         teams/            # Teams list page
         teams/[id]/       # Team page
       api/auth/[...nextauth]/  # Auth.js route handler
     components/           # app-shell.tsx; ui/ holds shadcn/ui components
     db/                   # Drizzle client, schema, reset helper; seed/ holds fictional demo data
-    features/             # Business logic per feature: activities (schema, service, checkin, queries), auth, teams, users (service, queries, schema, tests)
-    lib/                  # Shared helpers: permissions, session, password, username, errors, action-result, run-action, pg-error, time (Asia/Bangkok), role-labels, utils
+    features/             # Business logic per feature: achievements, activities (schema, service, checkin, queries), auth, points (ledger, queries), special-awards, teams, users (service, queries, schema, tests)
+    lib/                  # Shared helpers: permissions, session, password, username, errors, action-result, run-action, pg-error, time (Asia/Bangkok), points (formatPoints), role-labels, utils
     types/                # Type augmentations (next-auth)
     auth.ts               # Auth.js setup (Credentials provider)
     auth.config.ts        # Edge-safe Auth.js config

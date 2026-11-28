@@ -1,0 +1,94 @@
+import { asc, eq, sql } from "drizzle-orm";
+import { db } from "@/db/client";
+import { achievements, activities, pointTransactions, specialAwards } from "@/db/schema";
+import { DomainError } from "@/lib/errors";
+import { pgCode } from "@/lib/pg-error";
+import { assertAdmin, type Actor } from "@/lib/permissions";
+import { achievementInputSchema } from "./schema";
+
+export type AchievementRow = {
+  id: number;
+  name: string;
+  detail: string | null;
+  points: number;
+  kind: "activity" | "special";
+  activityId: number | null;
+  activityName: string | null;
+};
+
+async function loadAchievement(id: number) {
+  const row = await db.query.achievements.findFirst({ where: eq(achievements.id, id) });
+  if (!row) throw new DomainError("NOT_FOUND", "ไม่พบ achievement");
+  return row;
+}
+
+async function assertActivityExists(activityId: number | null) {
+  if (activityId === null) return;
+  const row = await db.query.activities.findFirst({ where: eq(activities.id, activityId) });
+  if (!row) throw new DomainError("VALIDATION", "ไม่พบกิจกรรมที่เลือก");
+}
+
+async function hasPointHistory(id: number): Promise<boolean> {
+  const [ledger, awards] = await Promise.all([
+    db.$count(pointTransactions, eq(pointTransactions.achievementId, id)),
+    db.$count(specialAwards, eq(specialAwards.achievementId, id)),
+  ]);
+  return ledger + awards > 0;
+}
+
+export async function listAchievements(actor: Actor): Promise<AchievementRow[]> {
+  assertAdmin(actor);
+  return db
+    .select({
+      id: achievements.id,
+      name: achievements.name,
+      detail: achievements.detail,
+      points: achievements.points,
+      kind: achievements.kind,
+      activityId: achievements.activityId,
+      activityName: activities.name,
+    })
+    .from(achievements)
+    .leftJoin(activities, eq(activities.id, achievements.activityId))
+    .orderBy(sql`${achievements.kind} = 'special'`, sql`${activities.name} NULLS LAST`, asc(achievements.name));
+}
+
+export async function createAchievement(actor: Actor, input: unknown): Promise<{ id: number }> {
+  assertAdmin(actor);
+  const data = achievementInputSchema.parse(input);
+  await assertActivityExists(data.activityId);
+  const [row] = await db.insert(achievements).values(data).returning({ id: achievements.id });
+  return { id: row.id };
+}
+
+/** Points changes apply to future ledger rows only; kind/activity are frozen once points exist. */
+export async function updateAchievement(actor: Actor, id: number, input: unknown): Promise<void> {
+  assertAdmin(actor);
+  const data = achievementInputSchema.parse(input);
+  const current = await loadAchievement(id);
+  const relinked = data.kind !== current.kind || data.activityId !== current.activityId;
+  if (relinked && (await hasPointHistory(id))) {
+    throw new DomainError(
+      "CONFLICT",
+      "เปลี่ยนประเภทหรือกิจกรรมของ achievement ที่มีประวัติแต้มแล้วไม่ได้",
+    );
+  }
+  await assertActivityExists(data.activityId);
+  await db
+    .update(achievements)
+    .set({ ...data, updatedAt: sql`now()` })
+    .where(eq(achievements.id, id));
+}
+
+export async function deleteAchievement(actor: Actor, id: number): Promise<void> {
+  assertAdmin(actor);
+  await loadAchievement(id);
+  try {
+    await db.delete(achievements).where(eq(achievements.id, id));
+  } catch (e) {
+    if (pgCode(e) === "23503") {
+      throw new DomainError("CONFLICT", "achievement นี้มีประวัติแต้มแล้ว ลบไม่ได้");
+    }
+    throw e;
+  }
+}

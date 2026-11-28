@@ -14,6 +14,8 @@ function menuFor(user: CurrentUser): MenuItem[] {
   if (user.teamId !== null) items.push({ href: `/teams/${user.teamId}`, label: "ทีมของฉัน" });
   if (isAdmin(user)) items.push({ href: "/admin/users", label: "จัดการผู้ใช้" });
   if (isAdmin(user)) items.push({ href: "/admin/activities", label: "จัดการกิจกรรม" });
+  if (isAdmin(user)) items.push({ href: "/admin/achievements", label: "จัดการ achievement" });
+  if (isAdmin(user)) items.push({ href: "/admin/special-awards", label: "รางวัลพิเศษ" });
   // Later slices add menu items here.
   return items;
 }

@@ -1,9 +1,17 @@
-import { and, eq, isNull } from "drizzle-orm";
+import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { beforeEach, expect, test } from "vitest";
 import { ZodError } from "zod";
 import { db } from "@/db/client";
-import { activities, checkIns, users } from "@/db/schema";
+import {
+  achievements,
+  activities,
+  checkIns,
+  pointTransactions,
+  teams,
+  users,
+} from "@/db/schema";
 import { resetDemo } from "@/db/seed";
+import { assertLedgerConsistent } from "@/features/points/invariant";
 import type { Actor } from "@/lib/permissions";
 import { toggleCheckIn } from "./checkin";
 
@@ -39,6 +47,10 @@ beforeEach(async () => {
     })
     .returning();
   actId = a.id;
+  await db.insert(achievements).values([
+    { name: "ทดสอบ 100", points: 100, kind: "activity", activityId: actId },
+    { name: "ทดสอบ 30", points: 30, kind: "activity", activityId: actId },
+  ]);
 });
 const active = () =>
   db.$count(
@@ -247,6 +259,7 @@ test("invalid calendar date is a ZodError, not a pg error", async () => {
 const mutateBeforeLock = (set: Partial<typeof users.$inferInsert>, userId: number) =>
   ({
     query: db.query,
+    select: db.select.bind(db),
     transaction: (fn: (tx: Parameters<Parameters<typeof db.transaction>[0]>[0]) => Promise<unknown>) =>
       db.transaction(async (tx) => {
         await tx.update(users).set(set).where(eq(users.id, userId));
@@ -273,4 +286,125 @@ test("player moved to another team after the pre-check is rejected under the loc
     ),
   ).rejects.toMatchObject({ code: "FORBIDDEN" });
   expect(await active()).toBe(0);
+});
+
+const t0Balance = async () =>
+  (await db.query.teams.findFirst({ where: eq(teams.id, mentor0.teamId!) }))!.pointBalance;
+
+test("check-in posts one ledger row per achievement split by team size; cancel reverses it", async () => {
+  const before = await t0Balance();
+  const now = at("2026-11-28T10:00:00");
+  await toggleCheckIn(mentor0, { activityId: actId, userId: p01, intent: "check_in" }, { now });
+  const rows = await db
+    .select()
+    .from(pointTransactions)
+    .where(eq(pointTransactions.kind, "checkin"))
+    .orderBy(desc(pointTransactions.id))
+    .limit(2);
+  expect(rows.map((r) => r.amount).sort()).toEqual(["20.0000", "6.0000"]);
+  expect(Number(await t0Balance()) - Number(before)).toBeCloseTo(26, 4);
+  await toggleCheckIn(mentor0, { activityId: actId, userId: p01, intent: "cancel" }, { now });
+  expect(await t0Balance()).toBe(before);
+  await assertLedgerConsistent(db);
+});
+
+test("cancel is refused when the team has spent the points, and nothing changes", async () => {
+  const now = at("2026-11-28T10:00:00");
+  await toggleCheckIn(mentor0, { activityId: actId, userId: p01, intent: "check_in" }, { now });
+  // Simulate the team having spent its points (purchases arrive in slice 4).
+  await db.update(teams).set({ pointBalance: "5" }).where(eq(teams.id, mentor0.teamId!));
+  await expect(
+    toggleCheckIn(mentor0, { activityId: actId, userId: p01, intent: "cancel" }, { now }),
+  ).rejects.toMatchObject({ code: "CONFLICT", message: "ทีมใช้แต้มไปแล้ว ยกเลิกไม่ได้" });
+  expect(await active()).toBe(1);
+  expect(await t0Balance()).toBe("5.0000");
+  expect(await db.$count(pointTransactions, eq(pointTransactions.kind, "checkin_reversal"))).toBe(0);
+});
+
+test("team size and achievement points at check-in time are kept; cancel uses recorded values", async () => {
+  const now = at("2026-11-28T10:00:00");
+  await toggleCheckIn(mentor0, { activityId: actId, userId: p01, intent: "check_in" }, { now }); // size 5 → 20 + 6
+  await db.update(users).set({ isActive: false }).where(eq(users.username, "p0-4")); // size 4
+  await db.update(achievements).set({ points: 1000 }).where(eq(achievements.activityId, actId));
+  await toggleCheckIn(mentor0, { activityId: actId, userId: p02, intent: "check_in" }, { now }); // 250 + 250
+  await toggleCheckIn(mentor0, { activityId: actId, userId: p01, intent: "cancel" }, { now });
+  const [reversal] = await db
+    .select({ s: sql<string>`sum(amount)` })
+    .from(pointTransactions)
+    .where(eq(pointTransactions.kind, "checkin_reversal"));
+  expect(reversal.s).toBe("-26.0000");
+  const [second] = await db
+    .select({ s: sql<string>`sum(amount)` })
+    .from(pointTransactions)
+    .innerJoin(checkIns, eq(checkIns.id, pointTransactions.checkInId))
+    .where(
+      and(
+        eq(pointTransactions.kind, "checkin"),
+        eq(checkIns.userId, p02),
+        eq(checkIns.activityId, actId),
+      ),
+    );
+  expect(second.s).toBe("500.0000");
+  await assertLedgerConsistent(db);
+});
+
+test("parallel check-ins of different players in one team keep the balance consistent", async () => {
+  const now = at("2026-11-28T10:00:00");
+  await Promise.all(
+    ["p0-1", "p0-2", "p0-3"].map(async (username) => {
+      const id = (await db.query.users.findFirst({ where: eq(users.username, username) }))!.id;
+      return toggleCheckIn(admin, { activityId: actId, userId: id, intent: "check_in" }, { now });
+    }),
+  );
+  expect(await db.$count(pointTransactions, eq(pointTransactions.kind, "checkin"))).toBeGreaterThanOrEqual(6);
+  await assertLedgerConsistent(db);
+});
+
+test("activity without achievements writes no ledger rows", async () => {
+  const [plain] = await db
+    .insert(activities)
+    .values({
+      name: "ไม่มีแต้ม",
+      startDate: "2026-11-27",
+      endDate: "2026-11-30",
+      startTime: "09:00:00",
+      endTime: "11:00:00",
+    })
+    .returning();
+  const before = await db.$count(pointTransactions);
+  await toggleCheckIn(
+    mentor0,
+    { activityId: plain.id, userId: p01, intent: "check_in" },
+    { now: at("2026-11-28T10:00:00") },
+  );
+  expect(await db.$count(pointTransactions)).toBe(before);
+});
+
+test("no-op intents write no ledger rows", async () => {
+  const now = at("2026-11-28T10:00:00");
+  await toggleCheckIn(mentor0, { activityId: actId, userId: p01, intent: "check_in" }, { now });
+  const before = await db.$count(pointTransactions);
+  await toggleCheckIn(mentor0, { activityId: actId, userId: p01, intent: "check_in" }, { now });
+  await toggleCheckIn(mentor0, { activityId: actId, userId: p02, intent: "cancel" }, { now });
+  expect(await db.$count(pointTransactions)).toBe(before);
+});
+
+test("cancelling after the player moved team reverses points on the original team", async () => {
+  const now = at("2026-11-28T10:00:00");
+  const t0 = mentor0.teamId!;
+  const t1 = mentor1.teamId!;
+  const balanceOf = async (id: number) =>
+    (await db.query.teams.findFirst({ where: eq(teams.id, id) }))!.pointBalance;
+  const [b0, b1] = [await balanceOf(t0), await balanceOf(t1)];
+  await toggleCheckIn(admin, { activityId: actId, userId: p01, intent: "check_in" }, { now });
+  await db.update(users).set({ teamId: t1 }).where(eq(users.id, p01));
+  await toggleCheckIn(admin, { activityId: actId, userId: p01, intent: "cancel" }, { now });
+  expect(await balanceOf(t0)).toBe(b0);
+  expect(await balanceOf(t1)).toBe(b1);
+  const reversals = await db
+    .select({ teamId: pointTransactions.teamId })
+    .from(pointTransactions)
+    .where(eq(pointTransactions.kind, "checkin_reversal"));
+  expect(reversals.map((r) => r.teamId)).toEqual([t0, t0]);
+  await assertLedgerConsistent(db);
 });

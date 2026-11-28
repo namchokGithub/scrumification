@@ -1,15 +1,32 @@
 import { eq } from "drizzle-orm";
 import { beforeEach, expect, test } from "vitest";
 import { db } from "@/db/client";
-import { activities, checkIns, users } from "@/db/schema";
+import {
+  achievements,
+  activities,
+  checkIns,
+  pointTransactions,
+  specialAwards,
+  teams,
+  users,
+} from "@/db/schema";
 import { resetDemo } from "@/db/seed";
 import { listTeams } from "@/features/teams/queries";
 import { toggleCheckIn } from "./checkin";
 import { listActivitiesOn, listCheckIns } from "./queries";
 
+/** Removes seeded points, awards, achievements and check-ins (FK order) and zeroes balances. */
+async function clearGameData() {
+  await db.delete(pointTransactions);
+  await db.delete(specialAwards);
+  await db.delete(achievements);
+  await db.delete(checkIns);
+  await db.update(teams).set({ pointBalance: "0" });
+}
+
 beforeEach(() => resetDemo(db, { DEMO_RESET: "true" }));
 test("listActivitiesOn returns active activities covering the date, ordered by start time", async () => {
-  await db.delete(checkIns);
+  await clearGameData();
   await db.delete(activities);
   await db.insert(activities).values([
     {
@@ -48,7 +65,7 @@ test("listActivitiesOn returns active activities covering the date, ordered by s
   ]);
 });
 test("listCheckIns returns only active check-ins of that team and date", async () => {
-  await db.delete(checkIns); // seed history (Task 5) depends on the real date
+  await clearGameData(); // seed history depends on the real date
   const t0 = (await listTeams())[0],
     t1 = (await listTeams())[1];
   const admin = (await db.query.users.findFirst({

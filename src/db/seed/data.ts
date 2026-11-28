@@ -39,3 +39,14 @@ export const DEMO_ACTIVITIES = [
   { name: "กิจกรรมกลุ่มสัมพันธ์", startTime: "00:00:00", endTime: "23:59:59", isActive: true },
   { name: "กิจกรรมที่ยกเลิก", startTime: "13:00:00", endTime: "15:00:00", isActive: false },
 ] as const;
+
+export const DEMO_ACHIEVEMENTS = [
+  { name: "ลงทะเบียนครบ", kind: "activity", activity: "ลงทะเบียนเข้าค่าย", points: 100, detail: "ลงทะเบียนเข้าค่ายครบทุกคน" },
+  { name: "เข้าร่วม Daily Scrum", kind: "activity", activity: "Daily Scrum", points: 50, detail: "เข้าร่วม Daily Scrum ตรงเวลา" },
+  { name: "สามัคคีกลุ่ม", kind: "activity", activity: "กิจกรรมกลุ่มสัมพันธ์", points: 80, detail: "ร่วมกิจกรรมกลุ่มสัมพันธ์" },
+  { name: "ทีมนำเสนอยอดเยี่ยม", kind: "special", activity: null, points: 200, detail: "นำเสนองานได้โดดเด่น" },
+  { name: "ช่วยเหลือทีมอื่น", kind: "special", activity: null, points: 100, detail: "ช่วยเหลือทีมอื่นในค่าย" },
+] as const;
+
+/** Teams (by display order) that receive the seeded "ทีมนำเสนอยอดเยี่ยม" award. */
+export const DEMO_AWARDED_TEAMS = [0, 2] as const;

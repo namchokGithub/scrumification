@@ -75,4 +75,5 @@ window function สำหรับ leaderboard, view สำหรับ report, 
 2. ~~เขียน design doc~~ เสร็จแล้ว (`docs/superpowers/specs/2026-11-28-nextjs-rewrite-design.md`, อนุมัติแล้ว)
 3. ~~เขียน implementation plan และ scaffold slice 1 (Auth / RBAC)~~ เสร็จแล้ว (`docs/superpowers/plans/2026-11-28-slice-1-scaffold-auth.md`) มี scaffold, schema, auth, หน้าจัดการผู้ใช้, seed, test ครบทุกชั้น และ CI
 4. ~~เขียน implementation plan และลงมือทำ slice 2 (กิจกรรม + เช็กอิน)~~ เสร็จแล้ว (`docs/superpowers/plans/2026-11-28-slice-2-activities-checkin.md`)
-5. **ถัดไป:** เขียน implementation plan ของ slice 3 (แต้ม + achievement) จาก design doc แล้วจึงลงมือทำ
+5. ~~เขียน implementation plan และลงมือทำ slice 3 (แต้ม + achievement)~~ เสร็จแล้ว (`docs/superpowers/plans/2026-11-28-slice-3-points-achievements.md`)
+6. **ถัดไป:** เขียน implementation plan ของ slice 4 (ร้านค้า + คำขอใช้ไอเทม) จาก design doc แล้วจึงลงมือทำ

@@ -2,7 +2,15 @@ import { eq } from "drizzle-orm";
 import { beforeEach, expect, test } from "vitest";
 import { db } from "@/db/client";
 import { truncateAll } from "@/db/reset";
-import { activities, checkIns, teams, users } from "@/db/schema";
+import {
+  achievements,
+  activities,
+  checkIns,
+  pointTransactions,
+  specialAwards,
+  teams,
+  users,
+} from "@/db/schema";
 
 beforeEach(() => truncateAll(db));
 
@@ -114,4 +122,45 @@ test("only one active check-in per activity/user/day, cancelled ones don't count
     .set({ cancelledAt: new Date(), cancelledBy: u.id })
     .where(eq(checkIns.id, first.id));
   await expect(db.insert(checkIns).values(row)).resolves.toBeDefined();
+});
+
+test("activity achievement requires activity_id and special must not have one", async () => {
+  const a = await activity();
+  await expect(
+    db.insert(achievements).values({ name: "x", points: 10, kind: "activity" }),
+  ).rejects.toMatchObject(pgError(/achievements_kind_activity/));
+  await expect(
+    db
+      .insert(achievements)
+      .values({ name: "x", points: 10, kind: "special", activityId: a.id }),
+  ).rejects.toMatchObject(pgError(/achievements_kind_activity/));
+  await expect(
+    db.insert(achievements).values({ name: "x", points: 0, kind: "special" }),
+  ).rejects.toMatchObject(pgError(/achievements_points_positive/));
+});
+
+test("ledger rows must reference what their kind needs and have the right sign", async () => {
+  const t = await team();
+  const [u] = await db
+    .insert(users)
+    .values({ ...base, username: "lp", role: "player", teamId: t.id })
+    .returning();
+  const [ach] = await db
+    .insert(achievements)
+    .values({ name: "s", points: 10, kind: "special" })
+    .returning();
+  const [award] = await db
+    .insert(specialAwards)
+    .values({ teamId: t.id, achievementId: ach.id, awardedBy: u.id, awardedAt: new Date() })
+    .returning();
+  const row = { teamId: t.id, achievementId: ach.id, specialAwardId: award.id, createdBy: u.id };
+  await expect(
+    db.insert(pointTransactions).values({ ...row, kind: "checkin", amount: "10" }),
+  ).rejects.toMatchObject(pgError(/point_transactions_refs/));
+  await expect(
+    db.insert(pointTransactions).values({ ...row, kind: "special_award", amount: "-10" }),
+  ).rejects.toMatchObject(pgError(/point_transactions_sign/));
+  await expect(
+    db.insert(pointTransactions).values({ ...row, kind: "special_award", amount: "10" }),
+  ).resolves.toBeDefined();
 });

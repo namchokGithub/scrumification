@@ -1,7 +1,8 @@
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db, type Db, type Tx } from "@/db/client";
-import { activities, checkIns, teams, users } from "@/db/schema";
+import { achievements, activities, checkIns, teams, users } from "@/db/schema";
+import { activePlayerCount, postLedger, reversalRows } from "@/features/points/ledger";
 import { DomainError } from "@/lib/errors";
 import { pgCode } from "@/lib/pg-error";
 import { canCheckIn, isAdmin, type Actor } from "@/lib/permissions";
@@ -16,6 +17,8 @@ const inputSchema = z.object({
 });
 
 type ActivityRow = typeof activities.$inferSelect;
+
+const SPENT = "ทีมใช้แต้มไปแล้ว ยกเลิกไม่ได้";
 
 export async function toggleCheckIn(
   actor: Actor,
@@ -70,10 +73,26 @@ export async function toggleCheckIn(
     await exec.query.activities.findFirst({ where: eq(activities.id, parsed.activityId) }),
   );
 
+  // A cancel must reverse points on the team that received them, which differs from the
+  // player's current team if they moved. Find it up front so both teams are locked in id order.
+  const activeCheckIn = and(
+    eq(checkIns.activityId, parsed.activityId),
+    eq(checkIns.userId, parsed.userId),
+    eq(checkIns.checkinDate, date),
+    isNull(checkIns.cancelledAt),
+  );
+  const [preExisting] = await exec.select({ id: checkIns.id }).from(checkIns).where(activeCheckIn);
+  const preSourceTeam = preExisting
+    ? (await reversalRows(exec, { checkInId: preExisting.id })).teamId
+    : null;
+  const lockedTeams = [...new Set([teamId, preSourceTeam ?? teamId])].sort((a, b) => a - b);
+
   try {
     return await exec.transaction(async (tx) => {
-      // Serialize toggles per team. Slice 3 writes point-ledger rows in this transaction, after this lock.
-      await tx.select({ id: teams.id }).from(teams).where(eq(teams.id, teamId)).for("update");
+      // Serialize toggles per team; point-ledger rows are written in this transaction, after these locks.
+      for (const id of lockedTeams) {
+        await tx.select({ id: teams.id }).from(teams).where(eq(teams.id, id)).for("update");
+      }
       // Re-check the target under the lock: it may have moved team or been deactivated since the pre-check.
       const [fresh] = await tx
         .select({ teamId: users.teamId, role: users.role, isActive: users.isActive })
@@ -111,18 +130,54 @@ export async function toggleCheckIn(
         return { status: "cancelled" as const, checkinDate: date };
       }
       if (existing) {
+        const reversal = await reversalRows(tx, { checkInId: existing.id });
+        const sourceTeam = reversal.teamId ?? teamId;
+        if (!lockedTeams.includes(sourceTeam)) {
+          throw new DomainError("CONFLICT", "มีการเปลี่ยนแปลงระหว่างทำรายการ กรุณาลองใหม่");
+        }
+        await postLedger(tx, {
+          teamId: sourceTeam,
+          createdBy: actor.id,
+          rows: reversal.rows,
+          insufficientMessage: SPENT,
+          now,
+        });
         await tx
           .update(checkIns)
           .set({ cancelledAt: now, cancelledBy: actor.id })
           .where(eq(checkIns.id, existing.id));
         return { status: "cancelled" as const, checkinDate: date };
       }
-      await tx.insert(checkIns).values({
-        activityId: parsed.activityId,
-        userId: parsed.userId,
-        checkinDate: date,
-        checkedInAt: now,
-        checkedInBy: actor.id,
+      const [inserted] = await tx
+        .insert(checkIns)
+        .values({
+          activityId: parsed.activityId,
+          userId: parsed.userId,
+          checkinDate: date,
+          checkedInAt: now,
+          checkedInBy: actor.id,
+        })
+        .returning({ id: checkIns.id });
+      // Points are split by the team's active players at this moment (spec 6.3).
+      const size = await activePlayerCount(tx, teamId);
+      const linked = await tx
+        .select({ id: achievements.id, points: achievements.points })
+        .from(achievements)
+        .where(
+          and(eq(achievements.kind, "activity"), eq(achievements.activityId, parsed.activityId)),
+        )
+        .orderBy(achievements.id);
+      await postLedger(tx, {
+        teamId,
+        createdBy: actor.id,
+        rows: linked.map((a) => ({
+          kind: "checkin" as const,
+          amount: sql`round(${a.points}::numeric / ${size}, 4)`,
+          achievementId: a.id,
+          checkInId: inserted.id,
+        })),
+        insufficientMessage: SPENT,
+        now,
       });
       return { status: "checked_in" as const, checkinDate: date };
     });

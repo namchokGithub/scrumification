@@ -46,5 +46,7 @@ test("everyone can list all teams", async ({ page }) => {
 test("home lists today's activities", async ({ page }) => {
   await login(page, "demo-player");
   await expect(page.getByRole("heading", { name: "กิจกรรมวันนี้" })).toBeVisible();
-  await expect(page.getByText("ลงทะเบียนเข้าค่าย")).toBeVisible();
+  await expect(
+    page.getByRole("listitem").filter({ hasText: "ลงทะเบียนเข้าค่าย" }),
+  ).toBeVisible();
 });

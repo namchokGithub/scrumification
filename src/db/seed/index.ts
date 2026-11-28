@@ -1,12 +1,15 @@
 import type { Db, Tx } from "@/db/client";
 import { truncateAll } from "@/db/reset";
-import { activities, teams, users } from "@/db/schema";
+import { achievements, activities, teams, users } from "@/db/schema";
 import { toggleCheckIn } from "@/features/activities/checkin";
+import { awardSpecial } from "@/features/special-awards/service";
 import { addDays, bangkokDate } from "@/lib/time";
 import { hashPassword } from "@/lib/password";
 import {
   DEMO_ACCOUNTS,
+  DEMO_ACHIEVEMENTS,
   DEMO_ACTIVITIES,
+  DEMO_AWARDED_TEAMS,
   DEMO_PASSWORD,
   FIRST_NAMES,
   LAST_NAMES,
@@ -85,6 +88,21 @@ export async function seedDemo(
     )
     .returning({ id: activities.id, name: activities.name });
 
+  // Achievements first, so the history below earns points through the ledger.
+  const activityIdByName = new Map(insertedActivities.map((a) => [a.name, a.id]));
+  const insertedAchievements = await db
+    .insert(achievements)
+    .values(
+      DEMO_ACHIEVEMENTS.map((a) => ({
+        name: a.name,
+        detail: a.detail,
+        points: a.points,
+        kind: a.kind,
+        activityId: a.activity === null ? null : activityIdByName.get(a.activity)!,
+      })),
+    )
+    .returning({ id: achievements.id, name: achievements.name });
+
   // Yesterday's registration check-ins go through toggleCheckIn so the
   // later points ledger stays consistent with them.
   const registration = insertedActivities.find((a) => a.name === DEMO_ACTIVITIES[0].name)!;
@@ -99,6 +117,15 @@ export async function seedDemo(
         { db, now },
       );
     }
+  }
+
+  const presentation = insertedAchievements.find((a) => a.name === "ทีมนำเสนอยอดเยี่ยม")!;
+  for (const order of DEMO_AWARDED_TEAMS) {
+    await awardSpecial(
+      adminActor,
+      { teamId: teamIdByOrder.get(order)!, achievementId: presentation.id },
+      { db, now },
+    );
   }
 }
 
