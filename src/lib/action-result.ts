@@ -3,7 +3,7 @@ import { DomainError } from "./errors";
 
 export type ActionResult<T = void> =
   | { ok: true; data: T }
-  | { ok: false; error: string; fieldErrors?: Record<string, string[]> };
+  | { ok: false; error: string; fieldErrors?: Record<string, string[]>; values?: Record<string, string> };
 
 export function toActionError(e: unknown): ActionResult<never> {
   if (e instanceof DomainError) return { ok: false, error: e.message };

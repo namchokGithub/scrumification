@@ -11,7 +11,7 @@ function isTeamMember(actor: Actor, teamId: number): boolean {
   return (actor.role === "player" || actor.role === "mentor") && actor.teamId === teamId;
 }
 
-/** Check-in, buy, request item use. */
+/** Buy and request item use. Check-in uses canCheckIn. */
 export function canActOnTeam(actor: Actor, teamId: number): boolean {
   return isAdmin(actor) || isTeamMember(actor, teamId);
 }
@@ -27,4 +27,9 @@ export function canViewReports(actor: Actor): boolean {
 
 export function assertAdmin(actor: Actor): void {
   if (!isAdmin(actor)) throw new DomainError("FORBIDDEN", "คุณไม่มีสิทธิ์ทำรายการนี้");
+}
+
+/** Check-in: admins and the mentor of that team. Players and product owners cannot. */
+export function canCheckIn(actor: Actor, teamId: number): boolean {
+  return isAdmin(actor) || (actor.role === "mentor" && actor.teamId === teamId);
 }

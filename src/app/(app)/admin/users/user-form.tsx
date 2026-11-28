@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -48,20 +48,21 @@ export function UserForm({
 }) {
   const [role, setRole] = useState<Role>(user?.role ?? "player");
   const [teamId, setTeamId] = useState<string>(user?.teamId != null ? String(user.teamId) : NO_TEAM);
-  const [state, formAction, pending] = useActionState(
-    async (prev: ActionResult | null, formData: FormData) => {
-      const result = await action(prev, formData);
-      if (result.ok) {
-        toast.success(user ? "บันทึกผู้ใช้แล้ว" : "เพิ่มผู้ใช้แล้ว");
-        onDone();
-      } else {
-        toast.error(result.error);
-      }
-      return result;
-    },
-    null,
-  );
+  const [state, formAction, pending] = useActionState(action, null);
+  useEffect(() => {
+    if (!state) return;
+    if (state.ok) {
+      toast.success(user ? "บันทึกผู้ใช้แล้ว" : "เพิ่มผู้ใช้แล้ว");
+      onDone();
+    } else {
+      toast.error(state.error);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state]);
   const fieldErrors = state && !state.ok ? state.fieldErrors : undefined;
+  // React 19 resets uncontrolled inputs after an action; re-seed them with what was submitted (never the password).
+  const kept = state && !state.ok ? state.values : undefined;
+  const formKey = kept ? JSON.stringify(kept) : "initial";
   const teamEnabled = role === "player" || role === "mentor";
   const teamItems = [
     { value: NO_TEAM, label: "ไม่มีทีม" },
@@ -69,15 +70,15 @@ export function UserForm({
   ];
 
   return (
-    <form action={formAction} className="flex flex-col gap-4">
+    <form key={formKey} action={formAction} className="flex flex-col gap-4">
       <div className="flex flex-col gap-2">
         <Label htmlFor="uf-name">ชื่อ</Label>
-        <Input id="uf-name" name="name" defaultValue={user?.name} required />
+        <Input id="uf-name" name="name" defaultValue={kept?.name ?? user?.name} required />
         <FieldError errors={fieldErrors?.name} />
       </div>
       <div className="flex flex-col gap-2">
         <Label htmlFor="uf-username">ชื่อผู้ใช้</Label>
-        <Input id="uf-username" name="username" defaultValue={user?.username} required />
+        <Input id="uf-username" name="username" defaultValue={kept?.username ?? user?.username} required />
         <FieldError errors={fieldErrors?.username} />
       </div>
       <div className="flex flex-col gap-2">
@@ -145,7 +146,7 @@ export function UserForm({
       </div>
       <div className="flex flex-col gap-2">
         <Label htmlFor="uf-position">ตำแหน่ง</Label>
-        <Input id="uf-position" name="position" defaultValue={user?.position ?? ""} />
+        <Input id="uf-position" name="position" defaultValue={kept?.position ?? user?.position ?? ""} />
         <FieldError errors={fieldErrors?.position} />
       </div>
       <Button type="submit" disabled={pending}>

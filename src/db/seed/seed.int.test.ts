@@ -1,8 +1,9 @@
-import { eq, like } from "drizzle-orm";
+import { and, eq, isNull, like } from "drizzle-orm";
 import { expect, test } from "vitest";
 import { db } from "@/db/client";
 import { truncateAll } from "@/db/reset";
-import { teams, users } from "@/db/schema";
+import { activities, checkIns, teams, users } from "@/db/schema";
+import { listActivitiesOn } from "@/features/activities/queries";
 import { verifyCredentials } from "@/features/auth/service";
 import { resetDemo } from "./index";
 
@@ -35,4 +36,27 @@ test("reset is repeatable", async () => {
   await resetDemo(db, { DEMO_RESET: "true" });
   await resetDemo(db, { DEMO_RESET: "true" });
   expect(await db.$count(teams)).toBe(10);
+});
+
+test("seeds activities around today and yesterday's check-ins", async () => {
+  const now = new Date("2026-11-28T03:00:00Z");
+  await resetDemo(db, { DEMO_RESET: "true" }, { now });
+  expect(await db.$count(activities)).toBe(4);
+  const names = (await listActivitiesOn("2026-11-28")).map((a) => a.name);
+  expect(names).toHaveLength(3);
+  expect(names).toEqual(
+    expect.arrayContaining([
+      "ลงทะเบียนเข้าค่าย",
+      "Daily Scrum",
+      "กิจกรรมกลุ่มสัมพันธ์",
+    ]),
+  );
+  expect(await listActivitiesOn("2026-12-06")).toHaveLength(3); // +8 days
+  expect(await listActivitiesOn("2026-12-07")).toHaveLength(0); // +9 days
+  expect(
+    await db.$count(
+      checkIns,
+      and(eq(checkIns.checkinDate, "2026-11-27"), isNull(checkIns.cancelledAt)),
+    ),
+  ).toBe(15);
 });

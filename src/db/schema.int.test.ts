@@ -1,7 +1,8 @@
+import { eq } from "drizzle-orm";
 import { beforeEach, expect, test } from "vitest";
 import { db } from "@/db/client";
 import { truncateAll } from "@/db/reset";
-import { teams, users } from "@/db/schema";
+import { activities, checkIns, teams, users } from "@/db/schema";
 
 beforeEach(() => truncateAll(db));
 
@@ -64,4 +65,53 @@ test("thai text round-trips", async () => {
     .values({ ...base, name: "สมหญิง ใจดี", username: "th", role: "player" })
     .returning();
   expect(u.name).toBe("สมหญิง ใจดี");
+});
+
+async function activity(over: Partial<typeof activities.$inferInsert> = {}) {
+  const [a] = await db
+    .insert(activities)
+    .values({
+      name: "กิจกรรม",
+      startDate: "2026-11-27",
+      endDate: "2026-11-30",
+      startTime: "09:00:00",
+      endTime: "11:00:00",
+      ...over,
+    })
+    .returning();
+  return a;
+}
+test("activity end_date before start_date violates activities_range", async () => {
+  await expect(
+    activity({ startDate: "2026-11-30", endDate: "2026-11-27" }),
+  ).rejects.toMatchObject(pgError(/activities_range/));
+});
+test("activity end_time not after start_time violates activities_range", async () => {
+  await expect(
+    activity({ startTime: "11:00:00", endTime: "11:00:00" }),
+  ).rejects.toMatchObject(pgError(/activities_range/));
+});
+test("only one active check-in per activity/user/day, cancelled ones don't count", async () => {
+  const t = await team();
+  const [u] = await db
+    .insert(users)
+    .values({ ...base, username: "cp", role: "player", teamId: t.id })
+    .returning();
+  const a = await activity();
+  const row = {
+    activityId: a.id,
+    userId: u.id,
+    checkinDate: "2026-11-28",
+    checkedInAt: new Date(),
+    checkedInBy: u.id,
+  };
+  const [first] = await db.insert(checkIns).values(row).returning();
+  await expect(db.insert(checkIns).values(row)).rejects.toMatchObject(
+    pgError(/check_ins_one_active/),
+  );
+  await db
+    .update(checkIns)
+    .set({ cancelledAt: new Date(), cancelledBy: u.id })
+    .where(eq(checkIns.id, first.id));
+  await expect(db.insert(checkIns).values(row)).resolves.toBeDefined();
 });

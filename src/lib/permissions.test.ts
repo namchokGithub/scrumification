@@ -3,6 +3,7 @@ import type { Role } from "@/db/schema";
 import {
   assertAdmin,
   canActOnTeam,
+  canCheckIn,
   canViewReports,
   canViewTeamPrivate,
   type Actor,
@@ -36,5 +37,16 @@ describe("permissions", () => {
 
   test("assertAdmin throws FORBIDDEN for mentor", () => {
     expect(() => assertAdmin(a("mentor", 1))).toThrow(expect.objectContaining({ code: "FORBIDDEN" }));
+  });
+
+  test.each([
+    ["scrum_master", null, 5, true],
+    ["administrator", null, 5, true],
+    ["mentor", 5, 5, true],
+    ["mentor", 4, 5, false],
+    ["player", 5, 5, false],
+    ["product_owner", null, 5, false],
+  ] as const)("canCheckIn(%s team %s → %s) = %s", (role, own, target, expected) => {
+    expect(canCheckIn({ id: 1, role, teamId: own }, target)).toBe(expected);
   });
 });

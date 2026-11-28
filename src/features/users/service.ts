@@ -2,6 +2,7 @@ import { and, asc, eq, ne, sql } from "drizzle-orm";
 import { db } from "@/db/client";
 import { teams, users, type Role } from "@/db/schema";
 import { DomainError } from "@/lib/errors";
+import { pgCode } from "@/lib/pg-error";
 import { hashPassword } from "@/lib/password";
 import { assertAdmin, type Actor } from "@/lib/permissions";
 import { createUserSchema, updateUserSchema } from "./schema";
@@ -16,11 +17,6 @@ export type UserListItem = {
   position: string | null;
   isActive: boolean;
   isProtected: boolean;
-};
-
-const pgCode = (e: unknown): string | undefined => {
-  const err = e as { code?: string; cause?: { code?: string } };
-  return err?.cause?.code ?? err?.code;
 };
 
 const usernameTaken = () => new DomainError("CONFLICT", "ชื่อผู้ใช้นี้มีอยู่แล้ว");

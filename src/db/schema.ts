@@ -2,13 +2,16 @@ import { sql } from "drizzle-orm";
 import {
   boolean,
   check,
+  date,
   index,
   integer,
   numeric,
   pgEnum,
   pgTable,
   text,
+  time,
   timestamp,
+  uniqueIndex,
 } from "drizzle-orm/pg-core";
 
 export const userRole = pgEnum("user_role", [
@@ -66,5 +69,58 @@ export const users = pgTable(
       "users_role_team",
       sql`(${t.role} = 'mentor' AND ${t.teamId} IS NOT NULL) OR ${t.role} = 'player' OR (${t.role} IN ('product_owner','scrum_master','administrator') AND ${t.teamId} IS NULL)`,
     ),
+  ],
+);
+
+export const activities = pgTable(
+  "activities",
+  {
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    name: text().notNull(),
+    startDate: date("start_date", { mode: "string" }).notNull(),
+    endDate: date("end_date", { mode: "string" }).notNull(),
+    startTime: time("start_time").notNull(),
+    endTime: time("end_time").notNull(),
+    isActive: boolean("is_active").notNull().default(true),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    check(
+      "activities_range",
+      sql`${t.startDate} <= ${t.endDate} AND ${t.startTime} < ${t.endTime}`,
+    ),
+  ],
+);
+
+export const checkIns = pgTable(
+  "check_ins",
+  {
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    activityId: integer("activity_id")
+      .notNull()
+      .references(() => activities.id, { onDelete: "restrict" }),
+    userId: integer("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "restrict" }),
+    checkinDate: date("checkin_date", { mode: "string" }).notNull(),
+    checkedInAt: timestamp("checked_in_at", { withTimezone: true }).notNull(),
+    checkedInBy: integer("checked_in_by")
+      .notNull()
+      .references(() => users.id, { onDelete: "restrict" }),
+    cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+    cancelledBy: integer("cancelled_by").references(() => users.id, {
+      onDelete: "restrict",
+    }),
+  },
+  (t) => [
+    uniqueIndex("check_ins_one_active")
+      .on(t.activityId, t.userId, t.checkinDate)
+      .where(sql`${t.cancelledAt} IS NULL`),
+    index("check_ins_activity_date_idx").on(t.activityId, t.checkinDate),
   ],
 );

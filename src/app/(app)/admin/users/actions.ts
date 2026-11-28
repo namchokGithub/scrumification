@@ -1,6 +1,5 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import {
   createUser,
@@ -8,21 +7,10 @@ import {
   setUserActive,
   updateUser,
 } from "@/features/users/service";
-import { toActionError, type ActionResult } from "@/lib/action-result";
-import type { Actor } from "@/lib/permissions";
-import { getCurrentUser } from "@/lib/session";
+import type { ActionResult } from "@/lib/action-result";
+import { runAction } from "@/lib/run-action";
 
-async function run(fn: (actor: Actor) => Promise<void>): Promise<ActionResult> {
-  try {
-    const actor = await getCurrentUser();
-    if (!actor) return { ok: false, error: "กรุณาเข้าสู่ระบบใหม่" };
-    await fn(actor);
-    revalidatePath("/admin/users");
-    return { ok: true, data: undefined };
-  } catch (e) {
-    return toActionError(e);
-  }
-}
+const USERS_PATH = "/admin/users";
 
 function userInput(formData: FormData) {
   return Object.fromEntries(
@@ -33,13 +21,24 @@ function userInput(formData: FormData) {
   );
 }
 
+// Echo submitted values on failure so the form keeps them; never the password.
+function withValues(r: ActionResult, formData: FormData): ActionResult {
+  if (r.ok) return r;
+  const input = userInput(formData);
+  delete input.password;
+  return { ...r, values: input as Record<string, string> };
+}
+
 export async function createUserAction(
   _prev: ActionResult | null,
   formData: FormData,
 ): Promise<ActionResult> {
-  return run(async (actor) => {
-    await createUser(actor, userInput(formData));
-  });
+  return withValues(
+    await runAction(USERS_PATH, async (actor) => {
+      await createUser(actor, userInput(formData));
+    }),
+    formData,
+  );
 }
 
 export async function updateUserAction(
@@ -47,20 +46,23 @@ export async function updateUserAction(
   _prev: ActionResult | null,
   formData: FormData,
 ): Promise<ActionResult> {
-  return run((actor) => updateUser(actor, idSchema.parse(id), userInput(formData)));
+  return withValues(
+    await runAction(USERS_PATH, (actor) => updateUser(actor, idSchema.parse(id), userInput(formData))),
+    formData,
+  );
 }
 
 const idSchema = z.number().int().positive();
 const activeSchema = z.boolean();
 
 export async function setUserActiveAction(id: number, isActive: boolean): Promise<ActionResult> {
-  return run(async (actor) => {
+  return runAction(USERS_PATH, async (actor) => {
     await setUserActive(actor, idSchema.parse(id), activeSchema.parse(isActive));
   });
 }
 
 export async function deleteUserAction(id: number): Promise<ActionResult> {
-  return run(async (actor) => {
+  return runAction(USERS_PATH, async (actor) => {
     await deleteUser(actor, idSchema.parse(id));
   });
 }

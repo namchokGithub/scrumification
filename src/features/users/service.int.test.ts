@@ -84,8 +84,17 @@ test("deactivated user cannot log in", async () => {
   expect(await verifyCredentials("p0-1", "demo1234")).toBeNull();
 });
 test("delete removes unreferenced user", async () => {
-  await deleteUser(admin, playerId);
-  expect(await db.$count(users, eq(users.id, playerId))).toBe(0);
+  // teams 5-9 have no seeded check-in history
+  const unreferenced = (await db.query.users.findFirst({ where: eq(users.username, "p5-1") }))!.id;
+  await deleteUser(admin, unreferenced);
+  expect(await db.$count(users, eq(users.id, unreferenced))).toBe(0);
+});
+test("delete of user with check-in history gives CONFLICT", async () => {
+  await expect(deleteUser(admin, playerId)).rejects.toMatchObject({
+    code: "CONFLICT",
+    message: "ผู้ใช้นี้มีประวัติในระบบ ให้ปิดใช้งานแทนการลบ",
+  });
+  expect(await db.$count(users, eq(users.id, playerId))).toBe(1);
 });
 test("listUsers requires admin and returns team names", async () => {
   await expect(listUsers({ id: playerId, role: "player", teamId: team0 })).rejects.toMatchObject({ code: "FORBIDDEN" });

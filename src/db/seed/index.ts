@@ -1,9 +1,12 @@
 import type { Db, Tx } from "@/db/client";
 import { truncateAll } from "@/db/reset";
-import { teams, users } from "@/db/schema";
+import { activities, teams, users } from "@/db/schema";
+import { toggleCheckIn } from "@/features/activities/checkin";
+import { addDays, bangkokDate } from "@/lib/time";
 import { hashPassword } from "@/lib/password";
 import {
   DEMO_ACCOUNTS,
+  DEMO_ACTIVITIES,
   DEMO_PASSWORD,
   FIRST_NAMES,
   LAST_NAMES,
@@ -11,7 +14,13 @@ import {
 } from "./data";
 
 /** Seeds an empty database. Later slices add their data here. */
-export async function seedDemo(db: Db | Tx): Promise<void> {
+export async function seedDemo(
+  db: Db | Tx,
+  opts: { now?: Date } = {},
+): Promise<void> {
+  const now = opts.now ?? new Date();
+  const today = bangkokDate(now);
+  const yesterday = addDays(today, -1);
   const passwordHash = await hashPassword(DEMO_PASSWORD);
 
   const insertedTeams = await db
@@ -60,18 +69,49 @@ export async function seedDemo(db: Db | Tx): Promise<void> {
       isProtected: true,
     });
   }
-  await db.insert(users).values(rows);
+  const insertedUsers = await db
+    .insert(users)
+    .values(rows)
+    .returning({ id: users.id, username: users.username, role: users.role });
+
+  const insertedActivities = await db
+    .insert(activities)
+    .values(
+      DEMO_ACTIVITIES.map((a) => ({
+        ...a,
+        startDate: yesterday,
+        endDate: addDays(today, 8),
+      })),
+    )
+    .returning({ id: activities.id, name: activities.name });
+
+  // Yesterday's registration check-ins go through toggleCheckIn so the
+  // later points ledger stays consistent with them.
+  const registration = insertedActivities.find((a) => a.name === DEMO_ACTIVITIES[0].name)!;
+  const admin = insertedUsers.find((u) => u.username === "demo-scrummaster")!;
+  const adminActor = { id: admin.id, role: admin.role, teamId: null };
+  const byUsername = new Map(insertedUsers.map((u) => [u.username, u.id]));
+  for (let n = 0; n < TEAM_COLORS.length / 2; n++) {
+    for (let i = 1; i <= 3; i++) {
+      await toggleCheckIn(
+        adminActor,
+        { activityId: registration.id, userId: byUsername.get(`p${n}-${i}`)!, date: yesterday, intent: "check_in" },
+        { db, now },
+      );
+    }
+  }
 }
 
 export async function resetDemo(
   db: Db,
   env: Readonly<Record<string, string | undefined>>,
+  opts: { now?: Date } = {},
 ): Promise<void> {
   if (env.DEMO_RESET !== "true") {
     throw new Error("Refusing to reset: set DEMO_RESET=true");
   }
   await db.transaction(async (tx) => {
     await truncateAll(tx);
-    await seedDemo(tx);
+    await seedDemo(tx, opts);
   });
 }

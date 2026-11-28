@@ -32,3 +32,10 @@ export const DEMO_ACCOUNTS: readonly DemoAccount[] = [
   { username: "demo-po", name: "Product Owner ตัวอย่าง", role: "product_owner", teamDisplayOrder: null, position: null },
   { username: "demo-scrummaster", name: "ScrumMaster ตัวอย่าง", role: "scrum_master", teamDisplayOrder: null, position: null },
 ];
+
+export const DEMO_ACTIVITIES = [
+  { name: "ลงทะเบียนเข้าค่าย", startTime: "00:00:00", endTime: "23:59:59", isActive: true },
+  { name: "Daily Scrum", startTime: "08:30:00", endTime: "09:30:00", isActive: true },
+  { name: "กิจกรรมกลุ่มสัมพันธ์", startTime: "00:00:00", endTime: "23:59:59", isActive: true },
+  { name: "กิจกรรมที่ยกเลิก", startTime: "13:00:00", endTime: "15:00:00", isActive: false },
+] as const;
