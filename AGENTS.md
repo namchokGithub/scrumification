@@ -20,9 +20,9 @@ Target stack (Next.js app is planned and not yet scaffolded):
 - **UI &amp; Styling:** Tailwind CSS + shadcn/ui
 - **Database &amp; Storage:** PostgreSQL + Drizzle ORM (drizzle-kit for migrations); legacy data is MySQL/MariaDB and needs a one-off migration
 - **Authentication:** Auth.js (Credentials provider)
-- **Testing:** TBD
+- **Testing:** Vitest (unit / game logic) + integration tests against real PostgreSQL (Docker locally, service container in CI) + Playwright (E2E), run in GitHub Actions
 - **Package Manager:** pnpm
-- **Deployment:** TBD
+- **Deployment:** Vercel (app) + Supabase (PostgreSQL only; no Supabase Auth). See `docs/handoff.md` for connection and security requirements
 
 Legacy stack (current code in repo, reference only): PHP 7.4, CodeIgniter 3.1.4, MariaDB 10.4 (`mysqli`), AdminLTE 2.4.18 (Bootstrap 3 + jQuery), Robot Framework + SeleniumLibrary.
 
@@ -151,7 +151,11 @@ Planned structure (Next.js app at the repo root): layout TBD; to be documented h
 
 ### Project Testing Policy
 
-\[Project-specific testing policy\]
+- Agents may write and run tests without asking first.
+- Never delete tests, skip them, or weaken assertions to make a change pass.
+- Never run tests, seeds, or migrations against a production database; use a local or CI PostgreSQL only.
+- Test game logic (points, stock, check-in windows, item approval) with integration tests against real PostgreSQL, not mocks.
+- Each vertical slice is done only when its tests pass; do not start the next slice before that.
 
 ## Git Rules
 

@@ -18,6 +18,19 @@
 | Next.js app | อยู่ที่ root ของ repo |
 | Stack | TypeScript, Next.js (App Router), Tailwind + shadcn/ui, Auth.js (Credentials), PostgreSQL + Drizzle, pnpm |
 | License | MIT, copyright ร่วม: Namchok Singhachai, Jiranuwat Jaiyen, Thutsaneeya Chanrong |
+| Deployment | Vercel (app) + Supabase (ใช้เป็น PostgreSQL อย่างเดียว) ส่วนหน้า portfolio แยกทำทีหลัง |
+| Testing | Vitest (unit / game logic) + integration test กับ PostgreSQL จริง (Docker บนเครื่อง, service container ใน CI) + Playwright (E2E) + GitHub Actions |
+| Testing policy | agent เขียนและรัน test ได้เอง ห้ามลบหรือลดความเข้มของ test ห้ามรัน test กับ production DB และแต่ละ slice ต้องมี test ผ่านก่อนไป slice ถัดไป |
+| Data model แต้ม | ledger `point_transactions` คู่กับคอลัมน์ยอดคงเหลือ (เช่น `teams.point_balance`) ที่มี `CHECK (point_balance >= 0)` อัปเดตยอดใน transaction เดียวกับการ insert ledger และ lock แถวทีมด้วย `SELECT ... FOR UPDATE` |
+
+### ข้อกำหนดของ Supabase
+
+- **Runtime (Vercel)**: ต่อผ่าน Supavisor pooler แบบ transaction mode (port `6543`) ถ้าใช้ `postgres-js` ต้องตั้ง `prepare: false` ส่วน transaction และ `SELECT ... FOR UPDATE` ภายใน request เดียวใช้ได้ตามปกติ
+- **Migration**: `drizzle-kit` ต่อแบบ direct หรือ session mode (port `5432`) ไม่ใช้ pooler ที่ port `6543`
+- **Auth**: ใช้ Auth.js ตามเดิม ไม่ใช้ Supabase Auth
+- **ความปลอดภัย**: Supabase เปิด Data API (PostgREST) ให้ schema `public` อัตโนมัติ ตารางที่ไม่มี RLS จะถูกอ่านเขียนได้ด้วย anon key ที่เป็น key สาธารณะ ต้องปิด Data API ใน dashboard (แนะนำ) หรือเปิด RLS ทุกตารางโดยไม่สร้าง policy
+- **ข้อจำกัดที่ยอมรับแล้ว**: โปรเจกต์ free tier ถูก pause เมื่อไม่มีการใช้งาน 7 วัน ต้อง restore เองใน dashboard ก่อนเปิดให้คนดู
+- **โค้ดย้ายได้**: เข้าถึง DB ผ่าน Drizzle + PostgreSQL มาตรฐานจุดเดียว เพื่อให้ย้ายผู้ให้บริการได้ด้วยการเปลี่ยน connection string และ driver
 
 ### เหตุผลที่เลือก PostgreSQL
 
@@ -54,15 +67,11 @@ window function สำหรับ leaderboard, view สำหรับ report, 
 
 | เรื่อง | ข้อเสนอ |
 |---|---|
-| Deployment | Vercel + Neon (PostgreSQL) |
-| Testing | Vitest (game logic, unit) + Playwright (E2E) + GitHub Actions |
-| Project Testing Policy ใน `AGENTS.md` | ยังไม่ได้กำหนดว่า agent เขียนหรือรัน test ได้แค่ไหน |
-| Data model | เก็บแต้มเป็น ledger (`point_transactions`) แทน `raw_point` / `used_point` |
 | ชื่อคนในลิขสิทธิ์ | ยังต้องยืนยันการสะกด "Chanrong" และขอความยินยอมจากเพื่อนก่อนเปิด public |
 
 ## ขั้นตอนถัดไป
 
-1. ยืนยันข้อเสนอในตารางด้านบน
+1. ยืนยันชื่อในลิขสิทธิ์และขอความยินยอมจากเพื่อน (ต้องเสร็จก่อนเปิด repo เป็น public แต่ไม่ขวางขั้นตอนถัดไป)
 2. เขียน design doc (`docs/superpowers/specs/YYYY-MM-DD-nextjs-rewrite-design.md`) แล้วให้เจ้าของโปรเจกต์อนุมัติ
 3. เขียน implementation plan จาก design doc
 4. scaffold Next.js และเริ่ม slice แรก (Auth / RBAC)
