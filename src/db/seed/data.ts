@@ -1,0 +1,34 @@
+import type { Role } from "@/db/schema";
+
+export const DEMO_PASSWORD = "demo1234";
+
+export const TEAM_COLORS = [
+  "#e11d48", "#ea580c", "#ca8a04", "#16a34a", "#0d9488",
+  "#0284c7", "#4f46e5", "#9333ea", "#c026d3", "#475569",
+] as const;
+
+// Fictional names only.
+export const FIRST_NAMES = [
+  "สมชาย", "สมหญิง", "ประเสริฐ", "วิไล", "กมล", "นภา", "ชัยวัฒน์", "รัตนา", "อนุชา", "สุดา",
+  "พิชัย", "มาลี", "ธนากร", "จันทร์เพ็ญ", "วีระ", "ศิริพร", "ปกรณ์", "อรทัย", "สุรชัย", "พิมพ์ใจ",
+] as const;
+
+export const LAST_NAMES = [
+  "ใจดี", "รักเรียน", "สุขสันต์", "แสงทอง", "บุญมา", "ศรีสุข", "วงศ์ไทย", "มั่นคง", "เจริญผล", "พงษ์สุวรรณ",
+  "ทองดี", "สายชล", "ปัญญาดี", "ชูใจ", "เกียรติกุล", "ลิขิตชัย", "นามสมมติ", "อินทรา", "คงเพ็ชร", "ธรรมรักษ์",
+] as const;
+
+export type DemoAccount = {
+  username: string;
+  name: string;
+  role: Role;
+  teamDisplayOrder: number | null;
+  position: string | null;
+};
+
+export const DEMO_ACCOUNTS: readonly DemoAccount[] = [
+  { username: "demo-player", name: "ผู้เล่นตัวอย่าง", role: "player", teamDisplayOrder: 0, position: null },
+  { username: "demo-mentor", name: "พี่เลี้ยงตัวอย่าง", role: "mentor", teamDisplayOrder: 0, position: null },
+  { username: "demo-po", name: "Product Owner ตัวอย่าง", role: "product_owner", teamDisplayOrder: null, position: null },
+  { username: "demo-scrummaster", name: "ScrumMaster ตัวอย่าง", role: "scrum_master", teamDisplayOrder: null, position: null },
+];

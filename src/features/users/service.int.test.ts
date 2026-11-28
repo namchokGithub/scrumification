@@ -1,0 +1,119 @@
+import { eq } from "drizzle-orm";
+import { beforeEach, expect, test } from "vitest";
+import { db } from "@/db/client";
+import { teams, users } from "@/db/schema";
+import { resetDemo } from "@/db/seed";
+import { verifyCredentials } from "@/features/auth/service";
+import type { Actor } from "@/lib/permissions";
+import { createUser, deleteUser, listUsers, setUserActive, updateUser } from "./service";
+
+let admin: Actor, team0: number, protectedId: number, playerId: number;
+beforeEach(async () => {
+  await resetDemo(db, { DEMO_RESET: "true" });
+  const sm = await db.query.users.findFirst({ where: eq(users.username, "demo-scrummaster") });
+  // non-protected admin, used for self-targeting cases
+  const [a2] = await db
+    .insert(users)
+    .values({ name: "แอดมิน", username: "admin2", passwordHash: "x", role: "administrator" })
+    .returning();
+  admin = { id: a2.id, role: "administrator", teamId: null };
+  team0 = (await db.query.teams.findFirst({ where: eq(teams.displayOrder, 0) }))!.id;
+  protectedId = sm!.id;
+  playerId = (await db.query.users.findFirst({ where: eq(users.username, "p0-1") }))!.id;
+});
+const newUser = () => ({
+  name: "ใหม่",
+  username: "newbie",
+  password: "password1",
+  role: "player",
+  teamId: team0,
+  position: "",
+});
+
+test("non-admin cannot create", async () => {
+  await expect(createUser({ id: playerId, role: "player", teamId: team0 }, newUser())).rejects.toMatchObject({ code: "FORBIDDEN" });
+});
+test("admin creates user with hashed password that can log in", async () => {
+  await createUser(admin, newUser());
+  expect(await verifyCredentials("newbie", "password1")).toMatchObject({ teamId: team0 });
+});
+test("duplicate username differing by case is rejected", async () => {
+  await expect(createUser(admin, { ...newUser(), username: "P0-1" })).rejects.toMatchObject({ code: "CONFLICT" });
+});
+test("unknown team rejected", async () => {
+  await expect(createUser(admin, { ...newUser(), teamId: 999999 })).rejects.toMatchObject({ code: "VALIDATION" });
+});
+test("protected account cannot be updated, deactivated or deleted", async () => {
+  await expect(
+    updateUser(admin, protectedId, { ...newUser(), username: "demo-scrummaster", role: "scrum_master", teamId: null }),
+  ).rejects.toMatchObject({ code: "PROTECTED" });
+  await expect(setUserActive(admin, protectedId, false)).rejects.toMatchObject({ code: "PROTECTED" });
+  await expect(deleteUser(admin, protectedId)).rejects.toMatchObject({ code: "PROTECTED" });
+});
+test("admin cannot deactivate, delete or change role of self", async () => {
+  await expect(setUserActive(admin, admin.id, false)).rejects.toMatchObject({ code: "FORBIDDEN" });
+  await expect(deleteUser(admin, admin.id)).rejects.toMatchObject({ code: "FORBIDDEN" });
+  await expect(
+    updateUser(admin, admin.id, { name: "แอดมิน", username: "admin2", password: "", role: "player", teamId: null, position: "" }),
+  ).rejects.toMatchObject({ code: "FORBIDDEN" });
+});
+test("admin can edit own name without changing role", async () => {
+  await updateUser(admin, admin.id, { name: "ชื่อใหม่", username: "admin2", password: "", role: "administrator", teamId: null, position: "" });
+  expect((await db.query.users.findFirst({ where: eq(users.id, admin.id) }))!.name).toBe("ชื่อใหม่");
+});
+test("update to existing username of another user conflicts", async () => {
+  await expect(
+    updateUser(admin, playerId, { name: "x", username: "p0-2", password: "", role: "player", teamId: team0, position: "" }),
+  ).rejects.toMatchObject({ code: "CONFLICT" });
+});
+test("update without password keeps old password", async () => {
+  await updateUser(admin, playerId, { name: "เปลี่ยนชื่อ", username: "p0-1", password: "", role: "player", teamId: team0, position: "" });
+  expect(await verifyCredentials("p0-1", "demo1234")).toMatchObject({ name: "เปลี่ยนชื่อ" });
+});
+test("update with password changes it", async () => {
+  await updateUser(admin, playerId, { name: "x", username: "p0-1", password: "newpass99", role: "player", teamId: team0, position: "" });
+  expect(await verifyCredentials("p0-1", "newpass99")).not.toBeNull();
+});
+test("update missing user is NOT_FOUND", async () => {
+  await expect(updateUser(admin, 999999, newUser())).rejects.toMatchObject({ code: "NOT_FOUND" });
+  await expect(setUserActive(admin, 999999, false)).rejects.toMatchObject({ code: "NOT_FOUND" });
+  await expect(deleteUser(admin, 999999)).rejects.toMatchObject({ code: "NOT_FOUND" });
+});
+test("deactivated user cannot log in", async () => {
+  await setUserActive(admin, playerId, false);
+  expect(await verifyCredentials("p0-1", "demo1234")).toBeNull();
+});
+test("delete removes unreferenced user", async () => {
+  await deleteUser(admin, playerId);
+  expect(await db.$count(users, eq(users.id, playerId))).toBe(0);
+});
+test("listUsers requires admin and returns team names", async () => {
+  await expect(listUsers({ id: playerId, role: "player", teamId: team0 })).rejects.toMatchObject({ code: "FORBIDDEN" });
+  const list = await listUsers(admin);
+  expect(list.find((u) => u.username === "p0-1")).toMatchObject({ teamName: "มกุล 0" });
+  expect(list[list.length - 1].teamId).toBeNull();
+});
+
+test("non-boolean isActive is rejected and does not deactivate self", async () => {
+  await expect(setUserActive(admin, admin.id, "false" as unknown as boolean)).rejects.toMatchObject({
+    code: "VALIDATION",
+  });
+  const row = await db.query.users.findFirst({ where: eq(users.id, admin.id) });
+  expect(row!.isActive).toBe(true);
+});
+test("mentor and product_owner cannot update, deactivate or delete", async () => {
+  const mentor = await db.query.users.findFirst({ where: eq(users.username, "demo-mentor") });
+  const po = await db.query.users.findFirst({ where: eq(users.username, "demo-po") });
+  const actors: Actor[] = [
+    { id: mentor!.id, role: "mentor", teamId: mentor!.teamId },
+    { id: po!.id, role: "product_owner", teamId: null },
+  ];
+  for (const a of actors) {
+    await expect(updateUser(a, playerId, newUser())).rejects.toMatchObject({ code: "FORBIDDEN" });
+    await expect(setUserActive(a, playerId, false)).rejects.toMatchObject({ code: "FORBIDDEN" });
+    await expect(deleteUser(a, playerId)).rejects.toMatchObject({ code: "FORBIDDEN" });
+  }
+});
+test("setUserActive on protected account rejected even when activating", async () => {
+  await expect(setUserActive(admin, protectedId, true)).rejects.toMatchObject({ code: "PROTECTED" });
+});

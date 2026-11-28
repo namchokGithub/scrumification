@@ -8,17 +8,17 @@ Shared instructions for AI coding agents working in this repository. These instr
 - **Description:** Web app that gamifies Scrum for a student camp. Players are grouped into teams ("มกุล" 0–9) that earn points from activity check-ins and achievements, spend them in a shop, and compete on a leaderboard. ScrumMaster/Administrator manage the game. The project is being **rewritten from a legacy CodeIgniter 3 app to Next.js fullstack**; the legacy code in `legacy/` is the behavioral reference. v1 goal is feature parity with the legacy app (fixing its known bugs), built as a public portfolio project; better UX/UI comes after parity.
 - **Core Features:** Login and role-based access (teams, team mentors, ProductOwner, ScrumMaster, Administrator); activity check-in within date/time windows; team points from achievements; shop with item types (Common / Daily / Special) and an item-use approval flow; team and individual leaderboard; Kanban board and work assignment; admin management for users (incl. CSV import), groups, roles, activities, achievements, shop, work; activity and achievement reports.
 - **Requirements:** `docs/legacy-context.md` (legacy architecture, roles, game logic, known bugs) and `legacy/database/schema.sql` (legacy schema, no data)
-- **Plan:** `docs/handoff.md` (decisions so far and next steps); design doc and implementation plan not yet written
+- **Plan:** `docs/handoff.md` (decisions so far and next steps); design doc `docs/superpowers/specs/2026-11-28-nextjs-rewrite-design.md` (approved); slice 1 implementation plan `docs/superpowers/plans/2026-11-28-slice-1-scaffold-auth.md` (slice 1 implemented); plans for later slices not yet written
 - **Constraints:** The repo is public. Never commit real personal data (names, student IDs, passwords or hashes, photos); use fictional demo data only.
 
 ## Tech Stack
 
-Target stack (Next.js app is planned and not yet scaffolded):
+Next.js app is scaffolded at the repo root (slice 1: scaffold, database, auth, admin users page). Stack:
 
 - **Language:** TypeScript
 - **Framework:** Next.js fullstack (App Router, Route Handlers / Server Actions) on Node.js
 - **UI &amp; Styling:** Tailwind CSS + shadcn/ui
-- **Database &amp; Storage:** PostgreSQL + Drizzle ORM (drizzle-kit for migrations); legacy data is MySQL/MariaDB and needs a one-off migration
+- **Database &amp; Storage:** PostgreSQL + Drizzle ORM (drizzle-kit for migrations); migrating legacy MySQL/MariaDB data is out of scope for v1 (demo uses fictional seed data only)
 - **Authentication:** Auth.js (Credentials provider)
 - **Testing:** Vitest (unit / game logic) + integration tests against real PostgreSQL (Docker locally, service container in CI) + Playwright (E2E), run in GitHub Actions
 - **Package Manager:** pnpm
@@ -36,7 +36,7 @@ Legacy stack (current code in repo, reference only): PHP 7.4, CodeIgniter 3.1.4,
 
 ## Commands
 
-Next.js app: not yet scaffolded, so no scripts exist yet. Expected once created with the standard Next.js scripts:
+Next.js app (pnpm scripts):
 
 ```bash
 # Install dependencies
@@ -45,20 +45,37 @@ pnpm install
 # Run locally
 pnpm dev
 
-# Build
+# Build / start production build
 pnpm build
+pnpm start
 
-# Lint
+# Lint and type check
 pnpm lint
+pnpm typecheck
+
+# Start local PostgreSQL (Docker, port 54329)
+pnpm db:up
 
 # Generate migration from Drizzle schema
-pnpm drizzle-kit generate
+pnpm db:generate
 
-# Apply migrations to PostgreSQL
-pnpm drizzle-kit migrate
+# Apply migrations to PostgreSQL (uses DIRECT_URL)
+pnpm db:migrate
+
+# Seed/reset fictional demo data (refuses to run without DEMO_RESET=true)
+DEMO_RESET=true pnpm demo:reset
+
+# Unit tests (Vitest)
+pnpm test
+
+# Integration tests against real PostgreSQL (needs TEST_DATABASE_URL)
+pnpm test:int
+
+# E2E tests (Playwright; needs E2E_DATABASE_URL and AUTH_SECRET, builds and serves on port 3100)
+pnpm test:e2e
 ```
 
-Tests and deployment commands: TBD.
+Deployment commands: TBD.
 
 Legacy app (reference only):
 
@@ -93,14 +110,42 @@ scrumification/
     Test/                 # Robot Framework E2E tests per module (credentials replaced by variables)
     system/               # CodeIgniter core
     README.md             # Legacy setup guide
+  src/                    # Next.js app (App Router)
+    app/
+      (auth)/login/       # Login page, form and server action
+      (app)/              # Authenticated area: layout with app shell, home page
+        admin/            # Admin layout and page
+          users/          # User management page, server actions and form components
+        teams/[id]/       # Team page
+      api/auth/[...nextauth]/  # Auth.js route handler
+    components/           # app-shell.tsx; ui/ holds shadcn/ui components
+    db/                   # Drizzle client, schema, reset helper; seed/ holds fictional demo data
+    features/             # Business logic per feature: auth, teams, users (service, queries, schema, tests)
+    lib/                  # Shared helpers: permissions, session, password, username, errors, action-result, role-labels, utils
+    types/                # Type augmentations (next-auth)
+    auth.ts               # Auth.js setup (Credentials provider)
+    auth.config.ts        # Edge-safe Auth.js config
+    proxy.ts              # Route protection (Next.js proxy)
+  drizzle/                # Generated SQL migrations
+  docker/postgres/        # Init SQL for the local PostgreSQL container
+  e2e/                    # Playwright specs, global setup and helpers
+  tests/                  # Vitest integration setup
+  scripts/                # demo-reset.ts
+  .github/workflows/      # ci.yml (lint, typecheck, unit, integration, e2e)
   docs/
     legacy-context.md     # Legacy architecture, roles, game logic, known bugs
     handoff.md            # Decisions so far, open questions, next steps
+    superpowers/          # Design doc (specs/) and implementation plans (plans/)
+  docker-compose.yml      # Local PostgreSQL 17
+  drizzle.config.ts       # drizzle-kit config
+  playwright.config.ts    # Playwright config
+  vitest.config.ts        # Vitest config (unit and integration projects)
+  README.md               # Setup, demo accounts, test commands (Thai)
   AGENTS.md
   LICENSE                 # MIT
 ```
 
-Planned structure (Next.js app at the repo root): layout TBD; to be documented here once scaffolded.
+Integration tests are named `*.int.test.ts` and sit next to the code they test; unit tests are `*.test.ts`.
 
 ### Structure Rules
 
@@ -154,6 +199,7 @@ Planned structure (Next.js app at the repo root): layout TBD; to be documented h
 - Agents may write and run tests without asking first.
 - Never delete tests, skip them, or weaken assertions to make a change pass.
 - Never run tests, seeds, or migrations against a production database; use a local or CI PostgreSQL only.
+- The public demo database (Supabase) is not production, but it may be seeded or reset only through the `demo:reset` script with `DEMO_RESET=true` (run manually via the "Demo reset" GitHub Action or locally by the owner); never point tests at it.
 - Test game logic (points, stock, check-in windows, item approval) with integration tests against real PostgreSQL, not mocks.
 - Each vertical slice is done only when its tests pass; do not start the next slice before that.
 

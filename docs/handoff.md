@@ -72,6 +72,6 @@ window function สำหรับ leaderboard, view สำหรับ report, 
 ## ขั้นตอนถัดไป
 
 1. ยืนยันชื่อในลิขสิทธิ์และขอความยินยอมจากเพื่อน (ต้องเสร็จก่อนเปิด repo เป็น public แต่ไม่ขวางขั้นตอนถัดไป)
-2. เขียน design doc (`docs/superpowers/specs/YYYY-MM-DD-nextjs-rewrite-design.md`) แล้วให้เจ้าของโปรเจกต์อนุมัติ
-3. เขียน implementation plan จาก design doc
-4. scaffold Next.js และเริ่ม slice แรก (Auth / RBAC)
+2. ~~เขียน design doc~~ เสร็จแล้ว (`docs/superpowers/specs/2026-11-28-nextjs-rewrite-design.md`, อนุมัติแล้ว)
+3. ~~เขียน implementation plan และ scaffold slice 1 (Auth / RBAC)~~ เสร็จแล้ว (`docs/superpowers/plans/2026-11-28-slice-1-scaffold-auth.md`) มี scaffold, schema, auth, หน้าจัดการผู้ใช้, seed, test ครบทุกชั้น และ CI
+4. **ถัดไป:** เขียน implementation plan ของ slice 2 (กิจกรรม + เช็กอิน) จาก design doc แล้วจึงลงมือทำ
