@@ -11,6 +11,7 @@ function menuFor(user: CurrentUser): MenuItem[] {
   const items: MenuItem[] = [{ href: "/", label: "หน้าหลัก" }];
   items.push({ href: "/check-in", label: "เช็กอิน" });
   items.push({ href: "/shop", label: "ร้านค้า" });
+  items.push({ href: "/leaderboard", label: "Leaderboard" });
   items.push({ href: "/teams", label: "ทีมทั้งหมด" });
   if (user.teamId !== null) items.push({ href: `/teams/${user.teamId}`, label: "ทีมของฉัน" });
   if (isAdmin(user)) items.push({ href: "/admin/users", label: "จัดการผู้ใช้" });
@@ -19,6 +20,7 @@ function menuFor(user: CurrentUser): MenuItem[] {
   if (isAdmin(user)) items.push({ href: "/admin/special-awards", label: "รางวัลพิเศษ" });
   if (isAdmin(user)) items.push({ href: "/admin/shop", label: "จัดการร้านค้า" });
   if (isAdmin(user)) items.push({ href: "/admin/item-requests", label: "คำขอใช้ไอเทม" });
+  if (isAdmin(user)) items.push({ href: "/admin/individual-awards", label: "รางวัลรายบุคคล" });
   // Later slices add menu items here.
   return items;
 }

@@ -1,7 +1,9 @@
 import type { Db, Tx } from "@/db/client";
 import { truncateAll } from "@/db/reset";
-import { achievements, activities, shopItems, teams, users } from "@/db/schema";
+import { achievements, activities, individualAwards, shopItems, teams, users } from "@/db/schema";
 import { toggleCheckIn } from "@/features/activities/checkin";
+import { grantIndividualAward } from "@/features/individual-awards/service";
+import { setLeaderboardVisible } from "@/features/settings/service";
 import { buyItem, decideItemUse, requestItemUse } from "@/features/shop/service";
 import { ITEM_IMAGE } from "@/features/shop/schema";
 import { awardSpecial } from "@/features/special-awards/service";
@@ -12,6 +14,7 @@ import {
   DEMO_ACHIEVEMENTS,
   DEMO_ACTIVITIES,
   DEMO_AWARDED_TEAMS,
+  DEMO_INDIVIDUAL_AWARDS,
   DEMO_SHOP_ITEMS,
   DEMO_PASSWORD,
   FIRST_NAMES,
@@ -145,6 +148,17 @@ export async function seedDemo(
   await decideItemUse(adminActor, approved.id, { decision: "approved" }, { db, now });
   await buyItem(adminActor, { teamId: team2, shopItemId: itemId("คำใบ้พิเศษ"), quantity: 1 }, { db, now });
   await requestItemUse(adminActor, { teamId: team2, shopItemId: itemId("คำใบ้พิเศษ") }, { db, now });
+
+  await setLeaderboardVisible(adminActor, true, { db });
+  for (const award of DEMO_INDIVIDUAL_AWARDS) {
+    const [row] = await db
+      .insert(individualAwards)
+      .values({ name: award.name, detail: award.detail })
+      .returning({ id: individualAwards.id });
+    for (const username of award.winners) {
+      await grantIndividualAward(adminActor, { individualAwardId: row.id, userId: byUsername.get(username)! }, { db, now });
+    }
+  }
 }
 
 export async function resetDemo(

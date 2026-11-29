@@ -77,4 +77,5 @@ window function สำหรับ leaderboard, view สำหรับ report, 
 4. ~~เขียน implementation plan และลงมือทำ slice 2 (กิจกรรม + เช็กอิน)~~ เสร็จแล้ว (`docs/superpowers/plans/2026-11-28-slice-2-activities-checkin.md`)
 5. ~~เขียน implementation plan และลงมือทำ slice 3 (แต้ม + achievement)~~ เสร็จแล้ว (`docs/superpowers/plans/2026-11-28-slice-3-points-achievements.md`)
 6. ~~เขียน implementation plan และลงมือทำ slice 4 (ร้านค้า + คำขอใช้ไอเทม)~~ เสร็จแล้ว (`docs/superpowers/plans/2026-11-29-slice-4-shop-item-requests.md`)
-7. **ถัดไป:** เขียน implementation plan ของ slice 5 (Leaderboard + รางวัลรายบุคคล) จาก design doc แล้วจึงลงมือทำ
+7. ~~เขียน implementation plan และลงมือทำ slice 5 (Leaderboard + รางวัลรายบุคคล)~~ เสร็จแล้ว (`docs/superpowers/plans/2026-11-30-slice-5-leaderboard-individual-awards.md`)
+8. **ถัดไป:** เขียน implementation plan ของ slice 6 (หน้า admin ที่เหลือ + report + import CSV) จาก design doc แล้วจึงลงมือทำ

@@ -33,3 +33,8 @@ export function assertAdmin(actor: Actor): void {
 export function canCheckIn(actor: Actor, teamId: number): boolean {
   return isAdmin(actor) || (actor.role === "mentor" && actor.teamId === teamId);
 }
+
+/** Leaderboard (ranking, rank on Home): admins always; everyone else only while it's visible. */
+export function canViewLeaderboard(actor: Actor, visible: boolean): boolean {
+  return isAdmin(actor) || visible === true;
+}

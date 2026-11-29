@@ -5,6 +5,8 @@ import { truncateAll } from "@/db/reset";
 import {
   achievements,
   activities,
+  appSettings,
+  individualAwards,
   checkIns,
   itemUseRequests,
   pointTransactions,
@@ -12,6 +14,7 @@ import {
   shopItems,
   specialAwards,
   teams,
+  userIndividualAwards,
   users,
 } from "@/db/schema";
 
@@ -210,4 +213,20 @@ test("a decided request needs decided_by and decided_at", async () => {
   await expect(
     db.insert(itemUseRequests).values({ teamId: t.id, shopItemId: item.id, requestedBy: u.id, requestedAt: new Date(), status: "approved" }),
   ).rejects.toMatchObject(pgError(/item_use_requests_decision/));
+});
+
+test("an individual award can be granted to a user once and can't be deleted while granted", async () => {
+  const t = await team();
+  const [u] = await db.insert(users).values({ ...base, username: "ia", role: "player", teamId: t.id }).returning();
+  const [award] = await db.insert(individualAwards).values({ name: "ผู้นำ" }).returning();
+  const grant = { userId: u.id, individualAwardId: award.id, awardedBy: u.id, awardedAt: new Date() };
+  await db.insert(userIndividualAwards).values(grant);
+  await expect(db.insert(userIndividualAwards).values(grant)).rejects.toMatchObject(pgError(/user_individual_awards_unique/));
+  await expect(db.delete(individualAwards).where(eq(individualAwards.id, award.id))).rejects.toMatchObject(pgError(/foreign key/));
+});
+
+test("app_settings stores jsonb values", async () => {
+  await db.insert(appSettings).values({ key: "leaderboard_visible", value: true });
+  const row = await db.query.appSettings.findFirst({ where: eq(appSettings.key, "leaderboard_visible") });
+  expect(row!.value).toBe(true);
 });

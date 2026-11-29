@@ -2,7 +2,8 @@ import { and, eq, isNull, like } from "drizzle-orm";
 import { expect, test } from "vitest";
 import { db } from "@/db/client";
 import { truncateAll } from "@/db/reset";
-import { achievements, activities, checkIns, itemUseRequests, shopItems, specialAwards, teams, users } from "@/db/schema";
+import { achievements, activities, checkIns, individualAwards, itemUseRequests, shopItems, specialAwards, teams, userIndividualAwards, users } from "@/db/schema";
+import { getLeaderboardVisible } from "@/features/settings/service";
 import { assertLedgerConsistent } from "@/features/points/invariant";
 import { listActivitiesOn } from "@/features/activities/queries";
 import { verifyCredentials } from "@/features/auth/service";
@@ -78,4 +79,11 @@ test("seeded balances follow the ledger", async () => {
   expect(await db.$count(itemUseRequests, eq(itemUseRequests.status, "requested"))).toBe(2);
   expect((await db.query.shopItems.findFirst({ where: eq(shopItems.name, "คำใบ้พิเศษ") }))!.stock).toBe(4);
   await assertLedgerConsistent(db);
+});
+
+test("seeds an open leaderboard and individual awards", async () => {
+  await resetDemo(db, { DEMO_RESET: "true" });
+  expect(await getLeaderboardVisible()).toBe(true);
+  expect(await db.$count(individualAwards)).toBe(3);
+  expect(await db.$count(userIndividualAwards)).toBe(4);
 });

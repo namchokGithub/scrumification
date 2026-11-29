@@ -5,6 +5,7 @@ import {
   date,
   index,
   integer,
+  jsonb,
   numeric,
   pgEnum,
   pgTable,
@@ -320,3 +321,35 @@ export const itemUseRequests = pgTable(
     index("item_use_requests_team_item_idx").on(t.teamId, t.shopItemId),
   ],
 );
+
+export const individualAwards = pgTable("individual_awards", {
+  id: integer().primaryKey().generatedAlwaysAsIdentity(),
+  name: text().notNull(),
+  detail: text(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const userIndividualAwards = pgTable(
+  "user_individual_awards",
+  {
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    userId: integer("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "restrict" }),
+    individualAwardId: integer("individual_award_id")
+      .notNull()
+      .references(() => individualAwards.id, { onDelete: "restrict" }),
+    awardedBy: integer("awarded_by")
+      .notNull()
+      .references(() => users.id, { onDelete: "restrict" }),
+    awardedAt: timestamp("awarded_at", { withTimezone: true }).notNull(),
+  },
+  (t) => [uniqueIndex("user_individual_awards_unique").on(t.userId, t.individualAwardId)],
+);
+
+export const appSettings = pgTable("app_settings", {
+  key: text().primaryKey(),
+  value: jsonb().notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});

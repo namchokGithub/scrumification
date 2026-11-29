@@ -4,6 +4,7 @@ import {
   assertAdmin,
   canActOnTeam,
   canCheckIn,
+  canViewLeaderboard,
   canViewReports,
   canViewTeamPrivate,
   type Actor,
@@ -49,4 +50,16 @@ describe("permissions", () => {
   ] as const)("canCheckIn(%s team %s → %s) = %s", (role, own, target, expected) => {
     expect(canCheckIn({ id: 1, role, teamId: own }, target)).toBe(expected);
   });
+});
+
+test.each([
+  ["player", 1, false, false],
+  ["mentor", 1, false, false],
+  ["product_owner", null, false, false],
+  ["scrum_master", null, false, true],
+  ["administrator", null, false, true],
+  ["player", 1, true, true],
+  ["product_owner", null, true, true],
+] as const)("canViewLeaderboard(%s team %s, visible %s) = %s", (role, teamId, visible, expected) => {
+  expect(canViewLeaderboard({ id: 1, role, teamId }, visible)).toBe(expected);
 });

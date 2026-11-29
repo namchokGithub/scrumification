@@ -59,3 +59,9 @@ export const DEMO_SHOP_ITEMS = [
   { name: "ไอเทมลับ", type: "special", price: 300, description: "ไอเทมลับจากผู้จัดค่าย", stock: 2 },
   { name: "คำใบ้พิเศษ", type: "special", price: 150, description: "คำใบ้สำหรับภารกิจพิเศษ", stock: 5 },
 ] as const;
+
+export const DEMO_INDIVIDUAL_AWARDS = [
+  { name: "ผู้นำยอดเยี่ยม", detail: "นำทีมได้โดดเด่นตลอดค่าย", winners: ["p0-1", "p2-1"] },
+  { name: "นักแก้ปัญหา", detail: "แก้ปัญหาให้ทีมได้รวดเร็ว", winners: ["p3-2"] },
+  { name: "ขวัญใจเพื่อน", detail: "เป็นที่รักของเพื่อนร่วมค่าย", winners: ["demo-player"] },
+] as const;
