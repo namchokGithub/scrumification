@@ -2,7 +2,7 @@ import { and, eq, isNull, like } from "drizzle-orm";
 import { expect, test } from "vitest";
 import { db } from "@/db/client";
 import { truncateAll } from "@/db/reset";
-import { achievements, activities, checkIns, specialAwards, teams, users } from "@/db/schema";
+import { achievements, activities, checkIns, itemUseRequests, shopItems, specialAwards, teams, users } from "@/db/schema";
 import { assertLedgerConsistent } from "@/features/points/invariant";
 import { listActivitiesOn } from "@/features/activities/queries";
 import { verifyCredentials } from "@/features/auth/service";
@@ -68,10 +68,14 @@ test("seeded balances follow the ledger", async () => {
     await db.select({ b: teams.pointBalance }).from(teams).orderBy(teams.displayOrder)
   ).map((r) => r.b);
   expect(balances).toEqual([
-    "260.0000", "60.0000", "250.0001", "75.0000", "60.0000",
+    "200.0000", "60.0000", "100.0001", "75.0000", "60.0000",
     "0.0000", "0.0000", "0.0000", "0.0000", "0.0000",
   ]);
   expect(await db.$count(achievements)).toBe(5);
   expect(await db.$count(specialAwards)).toBe(2);
+  expect(await db.$count(shopItems)).toBe(6);
+  expect(await db.$count(itemUseRequests, eq(itemUseRequests.status, "approved"))).toBe(1);
+  expect(await db.$count(itemUseRequests, eq(itemUseRequests.status, "requested"))).toBe(2);
+  expect((await db.query.shopItems.findFirst({ where: eq(shopItems.name, "คำใบ้พิเศษ") }))!.stock).toBe(4);
   await assertLedgerConsistent(db);
 });

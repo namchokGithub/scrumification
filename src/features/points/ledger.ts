@@ -12,6 +12,7 @@ export type LedgerRow = {
   achievementId?: number;
   checkInId?: number;
   specialAwardId?: number;
+  purchaseId?: number;
 };
 
 function isBalanceCheck(e: unknown): boolean {
@@ -57,6 +58,7 @@ export async function postLedger(
           achievementId: r.achievementId ?? null,
           checkInId: r.checkInId ?? null,
           specialAwardId: r.specialAwardId ?? null,
+          purchaseId: r.purchaseId ?? null,
         })),
       )
       .returning({ id: pointTransactions.id });

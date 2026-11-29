@@ -6,7 +6,10 @@ import {
   achievements,
   activities,
   checkIns,
+  itemUseRequests,
   pointTransactions,
+  purchases,
+  shopItems,
   specialAwards,
   teams,
   users,
@@ -163,4 +166,48 @@ test("ledger rows must reference what their kind needs and have the right sign",
   await expect(
     db.insert(pointTransactions).values({ ...row, kind: "special_award", amount: "10" }),
   ).resolves.toBeDefined();
+});
+
+test("shop item fields must match its type", async () => {
+  const base = { name: "x", price: 10, imagePath: "/i.png" };
+  await expect(db.insert(shopItems).values({ ...base, type: "special" })).rejects.toMatchObject(pgError(/shop_items_type_fields/));
+  await expect(db.insert(shopItems).values({ ...base, type: "common", stock: 3 })).rejects.toMatchObject(pgError(/shop_items_type_fields/));
+  await expect(
+    db.insert(shopItems).values({ ...base, type: "daily", dailyLimit: 2, saleStartTime: "13:00:00", saleEndTime: "12:00:00" }),
+  ).rejects.toMatchObject(pgError(/shop_items_type_fields/));
+  await expect(db.insert(shopItems).values({ ...base, type: "special", stock: -1 })).rejects.toMatchObject(
+    pgError(/shop_items_stock_nonneg|shop_items_type_fields/),
+  );
+  await expect(db.insert(shopItems).values({ ...base, price: 0, type: "common" })).rejects.toMatchObject(pgError(/shop_items_price_positive/));
+  await expect(
+    db.insert(shopItems).values({ ...base, type: "daily", dailyLimit: 2, saleStartTime: "12:00:00", saleEndTime: "13:00:00" }),
+  ).resolves.toBeDefined();
+});
+
+test("purchase ledger rows need purchase_id and no other refs", async () => {
+  const t = await team();
+  const [u] = await db.insert(users).values({ ...base, username: "sp", role: "player", teamId: t.id }).returning();
+  const [item] = await db.insert(shopItems).values({ name: "x", type: "common", price: 10, imagePath: "/i.png" }).returning();
+  const [p] = await db
+    .insert(purchases)
+    .values({ teamId: t.id, shopItemId: item.id, quantity: 1, unitPrice: 10, boughtBy: u.id, boughtAt: new Date(), saleDate: "2026-11-29" })
+    .returning();
+  await expect(
+    db.insert(pointTransactions).values({ teamId: t.id, kind: "purchase", amount: "-10", createdBy: u.id }),
+  ).rejects.toMatchObject(pgError(/point_transactions_refs/));
+  await expect(
+    db.insert(pointTransactions).values({ teamId: t.id, kind: "purchase", amount: "-10", createdBy: u.id, purchaseId: p.id }),
+  ).resolves.toBeDefined();
+  await expect(
+    db.insert(purchases).values({ teamId: t.id, shopItemId: item.id, quantity: 0, unitPrice: 10, boughtBy: u.id, boughtAt: new Date(), saleDate: "2026-11-29" }),
+  ).rejects.toMatchObject(pgError(/purchases_quantity_positive/));
+});
+
+test("a decided request needs decided_by and decided_at", async () => {
+  const t = await team();
+  const [u] = await db.insert(users).values({ ...base, username: "rq", role: "player", teamId: t.id }).returning();
+  const [item] = await db.insert(shopItems).values({ name: "x", type: "common", price: 10, imagePath: "/i.png" }).returning();
+  await expect(
+    db.insert(itemUseRequests).values({ teamId: t.id, shopItemId: item.id, requestedBy: u.id, requestedAt: new Date(), status: "approved" }),
+  ).rejects.toMatchObject(pgError(/item_use_requests_decision/));
 });

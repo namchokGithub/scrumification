@@ -1,0 +1,110 @@
+import { notFound } from "next/navigation";
+import { Badge } from "@/components/ui/badge";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { TeamSwitcher } from "@/components/team-switcher";
+import { getTeamPoints } from "@/features/points/queries";
+import { listInventory, listShopForTeam, type ShopItemView } from "@/features/shop/queries";
+import { listTeams } from "@/features/teams/queries";
+import { canActOnTeam, canViewTeamPrivate, isAdmin } from "@/lib/permissions";
+import { formatPoints } from "@/lib/points";
+import { requireUser } from "@/lib/session";
+import { ITEM_TYPE_LABELS } from "@/lib/shop-labels";
+import { pickViewTeam } from "@/lib/team-picker";
+import { BuyForm } from "./buy-form";
+import { UseButton } from "./use-button";
+
+const hhmm = (t: string | null) => (t ?? "").slice(0, 5);
+
+function conditions(item: ShopItemView) {
+  if (item.type === "daily") {
+    const left = Math.max(item.dailyLimit! - item.soldToday, 0);
+    return `วันนี้เหลือ ${left}/${item.dailyLimit} · ขาย ${hhmm(item.saleStartTime)}–${hhmm(item.saleEndTime)}`;
+  }
+  if (item.type === "special") return `เหลือ ${item.stock} ชิ้น`;
+  return null;
+}
+
+export default async function ShopPage({ searchParams }: PageProps<"/shop">) {
+  const user = await requireUser();
+  const params = await searchParams;
+  const teamParam = Array.isArray(params.team) ? params.team[0] : params.team;
+  const teams = await listTeams();
+  const team = pickViewTeam(user, teams, teamParam);
+  if (!team) {
+    return (
+      <div className="flex flex-col gap-4">
+        <h1 className="text-2xl font-semibold">ร้านค้า</h1>
+        <p className="text-sm text-muted-foreground">{user.role === "player" ? "คุณยังไม่มีทีม" : "ยังไม่มีทีม"}</p>
+      </div>
+    );
+  }
+  if (!canViewTeamPrivate(user, team.id)) notFound();
+  const canAct = canActOnTeam(user, team.id);
+  const [points, items, inventory] = await Promise.all([
+    getTeamPoints(team.id),
+    listShopForTeam(team.id, new Date()),
+    listInventory(team.id),
+  ]);
+
+  return (
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-2">
+        <h1 className="text-2xl font-semibold">ร้านค้า</h1>
+        <p>
+          ยอดคงเหลือของทีม {team.name}:{" "}
+          <span aria-label="ยอดคงเหลือ" className="font-semibold">
+            {formatPoints(points.balance)}
+          </span>
+        </p>
+      </div>
+      {(isAdmin(user) || user.role === "product_owner") && (
+        <TeamSwitcher teams={teams} current={team} basePath="/shop" />
+      )}
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {items.map((item) => (
+          <article key={item.id} aria-label={item.name} className="flex flex-col gap-2 rounded-md border p-4">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={item.imagePath} alt="" className="h-24 w-full object-contain" />
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="font-semibold">{item.name}</h2>
+              <Badge variant="secondary">{ITEM_TYPE_LABELS[item.type]}</Badge>
+            </div>
+            {item.description && <p className="text-sm text-muted-foreground">{item.description}</p>}
+            <p className="font-medium">{item.price} แต้ม</p>
+            {conditions(item) && <p className="text-sm text-muted-foreground">{conditions(item)}</p>}
+            {canAct && <BuyForm teamId={team.id} item={item} disabled={!item.onSale} />}
+          </article>
+        ))}
+      </div>
+      <section aria-label="คลังของทีม" className="flex flex-col gap-2">
+        <h2 className="text-lg font-semibold">คลังของทีม</h2>
+        {inventory.length === 0 ? (
+          <p className="text-sm text-muted-foreground">ยังไม่มีไอเทมในคลัง</p>
+        ) : (
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>ไอเทม</TableHead>
+                <TableHead>มีอยู่</TableHead>
+                <TableHead>รออนุมัติ</TableHead>
+                <TableHead>จัดการ</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {inventory.map((row) => (
+                <TableRow key={row.shopItemId}>
+                  <TableCell>{row.name}</TableCell>
+                  <TableCell>{row.owned}</TableCell>
+                  <TableCell>{row.pending}</TableCell>
+                  <TableCell>
+                    {canAct && row.owned > 0 && <UseButton teamId={team.id} shopItemId={row.shopItemId} />}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        )}
+      </section>
+    </div>
+  );
+}

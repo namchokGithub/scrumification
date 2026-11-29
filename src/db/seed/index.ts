@@ -1,7 +1,9 @@
 import type { Db, Tx } from "@/db/client";
 import { truncateAll } from "@/db/reset";
-import { achievements, activities, teams, users } from "@/db/schema";
+import { achievements, activities, shopItems, teams, users } from "@/db/schema";
 import { toggleCheckIn } from "@/features/activities/checkin";
+import { buyItem, decideItemUse, requestItemUse } from "@/features/shop/service";
+import { ITEM_IMAGE } from "@/features/shop/schema";
 import { awardSpecial } from "@/features/special-awards/service";
 import { addDays, bangkokDate } from "@/lib/time";
 import { hashPassword } from "@/lib/password";
@@ -10,6 +12,7 @@ import {
   DEMO_ACHIEVEMENTS,
   DEMO_ACTIVITIES,
   DEMO_AWARDED_TEAMS,
+  DEMO_SHOP_ITEMS,
   DEMO_PASSWORD,
   FIRST_NAMES,
   LAST_NAMES,
@@ -127,6 +130,21 @@ export async function seedDemo(
       { db, now },
     );
   }
+
+  const insertedItems = await db
+    .insert(shopItems)
+    .values(DEMO_SHOP_ITEMS.map((item) => ({ ...item, imagePath: ITEM_IMAGE[item.type] })))
+    .returning({ id: shopItems.id, name: shopItems.name });
+  const itemId = (name: string) => insertedItems.find((i) => i.name === name)!.id;
+  const team0 = teamIdByOrder.get(0)!;
+  const team2 = teamIdByOrder.get(2)!;
+  // Team 0: one approved (not yet seen) and one pending request; team 2: one pending.
+  await buyItem(adminActor, { teamId: team0, shopItemId: itemId("บัตรผ่านด่วน"), quantity: 2 }, { db, now });
+  const approved = await requestItemUse(adminActor, { teamId: team0, shopItemId: itemId("บัตรผ่านด่วน") }, { db, now });
+  await requestItemUse(adminActor, { teamId: team0, shopItemId: itemId("บัตรผ่านด่วน") }, { db, now });
+  await decideItemUse(adminActor, approved.id, { decision: "approved" }, { db, now });
+  await buyItem(adminActor, { teamId: team2, shopItemId: itemId("คำใบ้พิเศษ"), quantity: 1 }, { db, now });
+  await requestItemUse(adminActor, { teamId: team2, shopItemId: itemId("คำใบ้พิเศษ") }, { db, now });
 }
 
 export async function resetDemo(

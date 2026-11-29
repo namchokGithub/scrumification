@@ -1,0 +1,126 @@
+"use client";
+
+import { useActionState, useEffect, useState } from "react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import type { ShopItemRow } from "@/features/shop/items-service";
+import type { ActionResult } from "@/lib/action-result";
+import { selectClass } from "../achievements/achievement-form";
+
+type FormAction = (prev: ActionResult | null, formData: FormData) => Promise<ActionResult>;
+type ItemType = "common" | "daily" | "special";
+
+function FieldError({ errors }: { errors?: string[] }) {
+  return errors?.length ? <p className="text-sm text-destructive">{errors[0]}</p> : null;
+}
+
+const hhmm = (t: string | null | undefined) => (t ? t.slice(0, 5) : "");
+
+export function ItemForm({
+  action,
+  item,
+  onDone,
+}: {
+  action: FormAction;
+  item?: ShopItemRow;
+  onDone: () => void;
+}) {
+  const [state, formAction, pending] = useActionState(action, null);
+  useEffect(() => {
+    if (!state) return;
+    if (state.ok) {
+      toast.success(item ? "บันทึกไอเทมแล้ว" : "เพิ่มไอเทมแล้ว");
+      onDone();
+    } else {
+      toast.error(state.error);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state]);
+  const errors = state && !state.ok ? state.fieldErrors : undefined;
+  // React 19 resets uncontrolled inputs after an action; re-seed them with what was submitted.
+  const kept = state && !state.ok ? state.values : undefined;
+  const value = (k: keyof ShopItemRow, fallback = "") =>
+    kept?.[k] ?? (item?.[k] === null || item?.[k] === undefined ? fallback : String(item[k]));
+
+  return (
+    <form key={kept ? JSON.stringify(kept) : "initial"} action={formAction} className="flex flex-col gap-4">
+      <div className="flex flex-col gap-2">
+        <Label htmlFor="sf-name">ชื่อไอเทม</Label>
+        <Input id="sf-name" name="name" defaultValue={value("name")} required />
+        <FieldError errors={errors?.name} />
+      </div>
+      <div className="flex flex-col gap-2">
+        <Label htmlFor="sf-description">รายละเอียด</Label>
+        <Input id="sf-description" name="description" defaultValue={value("description")} />
+        <FieldError errors={errors?.description} />
+      </div>
+      {/* Stock as rendered: the server refuses the save if it changed meanwhile. */}
+      {item?.type === "special" && <input type="hidden" name="expectedStock" value={item.stock ?? ""} />}
+      <TypeFields
+        initialType={(kept?.type ?? item?.type ?? "common") as ItemType}
+        value={value}
+        errors={errors}
+      />
+      <Button type="submit" disabled={pending}>
+        บันทึก
+      </Button>
+    </form>
+  );
+}
+
+/** Remounts with the keyed form, so the selected type starts from the latest submitted value. */
+function TypeFields({
+  initialType,
+  value,
+  errors,
+}: {
+  initialType: ItemType;
+  value: (k: keyof ShopItemRow, fallback?: string) => string;
+  errors?: Record<string, string[]>;
+}) {
+  const [type, setType] = useState<ItemType>(initialType);
+  const field = (id: string, name: keyof ShopItemRow, label: string, props: React.ComponentProps<typeof Input> = {}) => (
+    <div className="flex flex-col gap-2">
+      <Label htmlFor={id}>{label}</Label>
+      <Input
+        id={id}
+        name={name}
+        defaultValue={props.type === "time" ? hhmm(value(name)) : value(name)}
+        {...props}
+      />
+      <FieldError errors={errors?.[name]} />
+    </div>
+  );
+  return (
+    <>
+      <div className="flex flex-col gap-2">
+        <Label htmlFor="sf-type">ประเภท</Label>
+        <select
+          id="sf-type"
+          name="type"
+          className={selectClass}
+          value={type}
+          onChange={(e) => setType(e.target.value as ItemType)}
+        >
+          <option value="common">ทั่วไป</option>
+          <option value="daily">รายวัน</option>
+          <option value="special">พิเศษ</option>
+        </select>
+        <FieldError errors={errors?.type} />
+      </div>
+      {field("sf-price", "price", "ราคา", { type: "number", min: 1, max: 100000, required: true })}
+      {type === "special" && field("sf-stock", "stock", "สต็อก", { type: "number", min: 0, required: true })}
+      {type === "daily" && (
+        <>
+          {field("sf-daily-limit", "dailyLimit", "จำนวนต่อวัน", { type: "number", min: 1, required: true })}
+          {field("sf-sale-start-time", "saleStartTime", "เวลาเริ่มขาย", { type: "time", required: true })}
+          {field("sf-sale-end-time", "saleEndTime", "เวลาสิ้นสุดขาย", { type: "time", required: true })}
+          {field("sf-sale-start-date", "saleStartDate", "วันที่เริ่มขาย", { type: "date" })}
+          {field("sf-sale-end-date", "saleEndDate", "วันที่สิ้นสุดขาย", { type: "date" })}
+        </>
+      )}
+    </>
+  );
+}

@@ -50,3 +50,12 @@ export const DEMO_ACHIEVEMENTS = [
 
 /** Teams (by display order) that receive the seeded "ทีมนำเสนอยอดเยี่ยม" award. */
 export const DEMO_AWARDED_TEAMS = [0, 2] as const;
+
+export const DEMO_SHOP_ITEMS = [
+  { name: "บัตรผ่านด่วน", type: "common", price: 30, description: "ข้ามคิวกิจกรรมได้ 1 ครั้ง" },
+  { name: "ขนมว่างประจำทีม", type: "common", price: 50, description: "ขนมสำหรับทั้งทีม 1 รอบ" },
+  { name: "สิทธิ์เลือกงานก่อน", type: "daily", price: 80, description: "เลือกหัวข้องานก่อนทีมอื่น", dailyLimit: 3, saleStartTime: "00:00:00", saleEndTime: "23:59:59" },
+  { name: "ตั๋วเลื่อนส่งงาน", type: "daily", price: 120, description: "เลื่อนส่งงานได้ 1 วัน", dailyLimit: 2, saleStartTime: "12:00:00", saleEndTime: "13:00:00" },
+  { name: "ไอเทมลับ", type: "special", price: 300, description: "ไอเทมลับจากผู้จัดค่าย", stock: 2 },
+  { name: "คำใบ้พิเศษ", type: "special", price: 150, description: "คำใบ้สำหรับภารกิจพิเศษ", stock: 5 },
+] as const;

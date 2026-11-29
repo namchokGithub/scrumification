@@ -76,4 +76,5 @@ window function สำหรับ leaderboard, view สำหรับ report, 
 3. ~~เขียน implementation plan และ scaffold slice 1 (Auth / RBAC)~~ เสร็จแล้ว (`docs/superpowers/plans/2026-11-28-slice-1-scaffold-auth.md`) มี scaffold, schema, auth, หน้าจัดการผู้ใช้, seed, test ครบทุกชั้น และ CI
 4. ~~เขียน implementation plan และลงมือทำ slice 2 (กิจกรรม + เช็กอิน)~~ เสร็จแล้ว (`docs/superpowers/plans/2026-11-28-slice-2-activities-checkin.md`)
 5. ~~เขียน implementation plan และลงมือทำ slice 3 (แต้ม + achievement)~~ เสร็จแล้ว (`docs/superpowers/plans/2026-11-28-slice-3-points-achievements.md`)
-6. **ถัดไป:** เขียน implementation plan ของ slice 4 (ร้านค้า + คำขอใช้ไอเทม) จาก design doc แล้วจึงลงมือทำ
+6. ~~เขียน implementation plan และลงมือทำ slice 4 (ร้านค้า + คำขอใช้ไอเทม)~~ เสร็จแล้ว (`docs/superpowers/plans/2026-11-29-slice-4-shop-item-requests.md`)
+7. **ถัดไป:** เขียน implementation plan ของ slice 5 (Leaderboard + รางวัลรายบุคคล) จาก design doc แล้วจึงลงมือทำ

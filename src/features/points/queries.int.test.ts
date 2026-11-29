@@ -11,7 +11,7 @@ beforeEach(() => resetDemo(db, { DEMO_RESET: "true" }));
 
 test("team points: balance and earned", async () => {
   const t0 = (await listTeams())[0];
-  expect(await getTeamPoints(t0.id)).toEqual({ balance: "260.0000", earned: "260.0000" });
+  expect(await getTeamPoints(t0.id)).toEqual({ balance: "200.0000", earned: "260.0000" });
   const t9 = (await listTeams())[9];
   expect(await getTeamPoints(t9.id)).toEqual({ balance: "0.0000", earned: "0.0000" });
 });
@@ -33,5 +33,5 @@ test("cancelled check-ins and revoked awards do not count", async () => {
   await revokeSpecial(actor, award.id);
   const list = await listTeamAchievements(t0.id);
   expect(list.find((a) => a.name === "ทีมนำเสนอยอดเยี่ยม")).toMatchObject({ count: 0, earned: "0.0000" });
-  expect(await getTeamPoints(t0.id)).toEqual({ balance: "60.0000", earned: "60.0000" });
+  expect(await getTeamPoints(t0.id)).toEqual({ balance: "0.0000", earned: "60.0000" });
 });

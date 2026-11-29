@@ -10,20 +10,31 @@ import {
 } from "@/components/ui/table";
 import { listActivitiesOn } from "@/features/activities/queries";
 import { getTeamPoints, listTeamAchievements } from "@/features/points/queries";
+import { takeUnseenDecisions, type Decision } from "@/features/shop/service";
 import { listTeams, type Team } from "@/features/teams/queries";
-import { canViewTeamPrivate, isAdmin, type Actor } from "@/lib/permissions";
+import { TeamSwitcher } from "@/components/team-switcher";
+import { canViewTeamPrivate, isAdmin } from "@/lib/permissions";
 import { formatPoints } from "@/lib/points";
 import { ROLE_LABELS } from "@/lib/role-labels";
 import { requireUser } from "@/lib/session";
+import { pickViewTeam } from "@/lib/team-picker";
 import { bangkokDate } from "@/lib/time";
 
-/** Players and mentors always see their own team; admins and product owners pick one via ?team=. */
-function pickTeam(user: Actor, teams: Team[], teamParam: string | undefined): Team | null {
-  if (user.role === "player" || user.role === "mentor") {
-    return teams.find((t) => t.id === user.teamId) ?? null;
-  }
-  const requested = teamParam && /^\d+$/.test(teamParam) ? Number(teamParam) : null;
-  return teams.find((t) => t.id === requested) ?? teams[0] ?? null;
+function Notifications({ decisions }: { decisions: Decision[] }) {
+  return (
+    <section aria-label="การแจ้งเตือน" className="flex flex-col gap-1 rounded-md border border-primary/40 bg-primary/5 p-3">
+      <h2 className="font-semibold">การแจ้งเตือน</h2>
+      <ul className="flex flex-col gap-1 text-sm">
+        {decisions.map((d) => (
+          <li key={d.id}>
+            {d.status === "approved"
+              ? `${d.itemName} ได้รับการอนุมัติแล้ว`
+              : `${d.itemName} ถูกปฏิเสธ${d.rejectReason ? `: ${d.rejectReason}` : ""}`}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
 }
 
 async function TeamPoints({ team }: { team: Team }) {
@@ -81,9 +92,11 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
     listActivitiesOn(bangkokDate(new Date())),
     listTeams(),
   ]);
-  const team = pickTeam(user, teams, teamParam);
+  const team = pickViewTeam(user, teams, teamParam);
   if (team && !canViewTeamPrivate(user, team.id)) notFound();
   const canSwitch = isAdmin(user) || user.role === "product_owner";
+  // Marks them seen; only the team's own players/mentors consume notifications.
+  const decisions = team ? await takeUnseenDecisions(user, team.id) : [];
 
   return (
     <div className="flex flex-col gap-6">
@@ -91,20 +104,8 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
         <h1 className="text-2xl font-semibold">สวัสดี {user.name}</h1>
         <p>บทบาท: {ROLE_LABELS[user.role]}</p>
       </div>
-      {canSwitch && team && (
-        <nav aria-label="เลือกทีม" className="flex flex-wrap gap-2 text-sm">
-          {teams.map((t) => (
-            <Link
-              key={t.id}
-              href={`/?team=${t.id}`}
-              aria-current={t.id === team.id ? "page" : undefined}
-              className="rounded-md border px-3 py-1 hover:bg-muted aria-[current=page]:bg-primary aria-[current=page]:text-primary-foreground"
-            >
-              {t.name}
-            </Link>
-          ))}
-        </nav>
-      )}
+      {canSwitch && team && <TeamSwitcher teams={teams} current={team} basePath="/" />}
+      {decisions.length > 0 && <Notifications decisions={decisions} />}
       {team ? (
         <TeamPoints team={team} />
       ) : (
