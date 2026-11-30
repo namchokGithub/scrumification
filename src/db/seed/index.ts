@@ -1,6 +1,6 @@
 import type { Db, Tx } from "@/db/client";
 import { truncateAll } from "@/db/reset";
-import { achievements, activities, individualAwards, shopItems, teams, users } from "@/db/schema";
+import { achievements, activities, individualAwards, shopItems, teams, users, works } from "@/db/schema";
 import { toggleCheckIn } from "@/features/activities/checkin";
 import { grantIndividualAward } from "@/features/individual-awards/service";
 import { setLeaderboardVisible } from "@/features/settings/service";
@@ -16,6 +16,7 @@ import {
   DEMO_AWARDED_TEAMS,
   DEMO_INDIVIDUAL_AWARDS,
   DEMO_SHOP_ITEMS,
+  DEMO_WORKS,
   DEMO_PASSWORD,
   FIRST_NAMES,
   LAST_NAMES,
@@ -159,6 +160,8 @@ export async function seedDemo(
       await grantIndividualAward(adminActor, { individualAwardId: row.id, userId: byUsername.get(username)! }, { db, now });
     }
   }
+
+  await db.insert(works).values(DEMO_WORKS.map((name) => ({ name })));
 }
 
 export async function resetDemo(

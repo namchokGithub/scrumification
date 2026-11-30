@@ -10,7 +10,7 @@ import { bangkokDate } from "@/lib/time";
 import { revokeIndividualGrantAction } from "./actions";
 import { AddAwardButton } from "./add-award-button";
 import { AwardRowActions } from "./award-row-actions";
-import { ConfirmButton } from "./confirm-button";
+import { ConfirmButton } from "@/components/confirm-button";
 import { GrantForm } from "./grant-form";
 
 export default async function AdminIndividualAwardsPage() {

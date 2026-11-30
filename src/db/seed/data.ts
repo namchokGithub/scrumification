@@ -65,3 +65,5 @@ export const DEMO_INDIVIDUAL_AWARDS = [
   { name: "นักแก้ปัญหา", detail: "แก้ปัญหาให้ทีมได้รวดเร็ว", winners: ["p3-2"] },
   { name: "ขวัญใจเพื่อน", detail: "เป็นที่รักของเพื่อนร่วมค่าย", winners: ["demo-player"] },
 ] as const;
+
+export const DEMO_WORKS = ["ระบบทำข้อสอบออนไลน์", "ระบบจองห้องประชุม", "ระบบยืมคืนอุปกรณ์", "เว็บไซต์ประชาสัมพันธ์ค่าย"] as const;

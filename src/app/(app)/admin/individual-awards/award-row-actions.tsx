@@ -6,7 +6,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import type { IndividualAwardRow } from "@/features/individual-awards/service";
 import { deleteIndividualAwardAction, updateIndividualAwardAction } from "./actions";
 import { AwardForm } from "./award-form";
-import { ConfirmButton } from "./confirm-button";
+import { ConfirmButton } from "@/components/confirm-button";
 
 export function AwardRowActions({ award }: { award: IndividualAwardRow }) {
   const [editOpen, setEditOpen] = useState(false);

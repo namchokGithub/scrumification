@@ -79,4 +79,5 @@ window function สำหรับ leaderboard, view สำหรับ report, 
 6. ~~เขียน implementation plan และลงมือทำ slice 4 (ร้านค้า + คำขอใช้ไอเทม)~~ เสร็จแล้ว (`docs/superpowers/plans/2026-11-29-slice-4-shop-item-requests.md`)
 7. ~~เขียน implementation plan และลงมือทำ slice 5 (Leaderboard + รางวัลรายบุคคล)~~ เสร็จแล้ว (`docs/superpowers/plans/2026-11-30-slice-5-leaderboard-individual-awards.md`)
 8. ~~เขียน implementation plan และลงมือทำ slice 6 (หน้า admin ที่เหลือ + report + import CSV)~~ เสร็จแล้ว (`docs/superpowers/plans/2026-11-30-slice-6-admin-reports-csv.md`) ใช้ `csv-parse@7.0.3` และ report อยู่ที่ `/reports/*` เพื่อให้ Product Owner เข้าได้
-9. **ถัดไป:** เขียน implementation plan ของ slice 7 (Kanban + works) จาก design doc แล้วจึงลงมือทำ
+9. ~~เขียน implementation plan และลงมือทำ slice 7 (Kanban + works)~~ เสร็จแล้ว (`docs/superpowers/plans/2026-11-30-slice-7-kanban-works.md`)
+10. **ถัดไป:** slice 8 Deploy demo (Vercel + Supabase + workflow "Demo reset" แบบกดรันเอง)

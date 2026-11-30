@@ -8,7 +8,7 @@ Shared instructions for AI coding agents working in this repository. These instr
 - **Description:** Web app that gamifies Scrum for a student camp. Players are grouped into teams ("มกุล" 0–9) that earn points from activity check-ins and achievements, spend them in a shop, and compete on a leaderboard. ScrumMaster/Administrator manage the game. The project is being **rewritten from a legacy CodeIgniter 3 app to Next.js fullstack**; the legacy code in `legacy/` is the behavioral reference. v1 goal is feature parity with the legacy app (fixing its known bugs), built as a public portfolio project; better UX/UI comes after parity.
 - **Core Features:** Login and role-based access (teams, team mentors, ProductOwner, ScrumMaster, Administrator); activity check-in within date/time windows; team points from achievements; shop with item types (Common / Daily / Special) and an item-use approval flow; team and individual leaderboard; Kanban board and work assignment; admin management for users (incl. CSV import), groups, roles, activities, achievements, shop, work; activity and achievement reports.
 - **Requirements:** `docs/legacy-context.md` (legacy architecture, roles, game logic, known bugs) and `legacy/database/schema.sql` (legacy schema, no data)
-- **Plan:** `docs/handoff.md` (decisions so far and next steps); design doc `docs/superpowers/specs/2026-11-28-nextjs-rewrite-design.md` (approved); slice 1 implementation plan `docs/superpowers/plans/2026-11-28-slice-1-scaffold-auth.md` (slice 1 implemented); slice 2 implementation plan `docs/superpowers/plans/2026-11-28-slice-2-activities-checkin.md` (slice 2 implemented); slice 3 implementation plan `docs/superpowers/plans/2026-11-28-slice-3-points-achievements.md` (slice 3 implemented); slice 4 implementation plan `docs/superpowers/plans/2026-11-29-slice-4-shop-item-requests.md` (slice 4 implemented); slice 5 implementation plan `docs/superpowers/plans/2026-11-30-slice-5-leaderboard-individual-awards.md` (slice 5 implemented); slice 6 implementation plan `docs/superpowers/plans/2026-11-30-slice-6-admin-reports-csv.md` (slice 6 implemented); plans for later slices not yet written
+- **Plan:** `docs/handoff.md` (decisions so far and next steps); design doc `docs/superpowers/specs/2026-11-28-nextjs-rewrite-design.md` (approved); slice 1 implementation plan `docs/superpowers/plans/2026-11-28-slice-1-scaffold-auth.md` (slice 1 implemented); slice 2 implementation plan `docs/superpowers/plans/2026-11-28-slice-2-activities-checkin.md` (slice 2 implemented); slice 3 implementation plan `docs/superpowers/plans/2026-11-28-slice-3-points-achievements.md` (slice 3 implemented); slice 4 implementation plan `docs/superpowers/plans/2026-11-29-slice-4-shop-item-requests.md` (slice 4 implemented); slice 5 implementation plan `docs/superpowers/plans/2026-11-30-slice-5-leaderboard-individual-awards.md` (slice 5 implemented); slice 6 implementation plan `docs/superpowers/plans/2026-11-30-slice-6-admin-reports-csv.md` (slice 6 implemented); slice 7 implementation plan `docs/superpowers/plans/2026-11-30-slice-7-kanban-works.md` (slice 7 implemented); plans for later slices not yet written
 - **Constraints:** The repo is public. Never commit real personal data (names, student IDs, passwords or hashes, photos); use fictional demo data only.
 
 ## Tech Stack
@@ -124,16 +124,18 @@ scrumification/
           item-requests/  # Item-use request approval page and server actions
           individual-awards/ # Individual award management and granting page
           teams/          # Team name / color / image editing page
+          works/          # Work (project topic) management page
         check-in/         # Check-in page, server action and check-in button
         shop/             # Shop page: buy items, team inventory, request item use
         leaderboard/      # Team ranking and individual awards; admin visibility toggle
         reports/          # Check-in and achievement reports (admin + product owner)
+        kanban/           # Static sample Kanban board (no persistence, as in legacy)
         teams/            # Teams list page
         teams/[id]/       # Team page
       api/auth/[...nextauth]/  # Auth.js route handler
-    components/           # app-shell.tsx, team-switcher.tsx; ui/ holds shadcn/ui components
+    components/           # app-shell.tsx, team-switcher.tsx, confirm-button.tsx; ui/ holds shadcn/ui components
     db/                   # Drizzle client, schema, reset helper; seed/ holds fictional demo data
-    features/             # Business logic per feature: achievements, activities (schema, service, checkin, queries), auth, individual-awards, leaderboard, points (ledger, queries), reports, settings, shop (items, purchases, item-use requests), special-awards, teams (queries, service), users (service, queries, schema, CSV import, tests)
+    features/             # Business logic per feature: achievements, activities (schema, service, checkin, queries), auth, individual-awards, leaderboard, points (ledger, queries), reports, settings, shop (items, purchases, item-use requests), special-awards, teams (queries, service), users (service, queries, schema, CSV import, tests), works
     lib/                  # Shared helpers: permissions, session, password, username, errors, action-result, run-action, pg-error, time (Asia/Bangkok), points (formatPoints), shop-labels, team-picker, role-labels, utils
     types/                # Type augmentations (next-auth)
     auth.ts               # Auth.js setup (Credentials provider)

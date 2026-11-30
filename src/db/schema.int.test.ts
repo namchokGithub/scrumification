@@ -16,6 +16,7 @@ import {
   teams,
   userIndividualAwards,
   users,
+  works,
 } from "@/db/schema";
 
 beforeEach(() => truncateAll(db));
@@ -229,4 +230,8 @@ test("app_settings stores jsonb values", async () => {
   await db.insert(appSettings).values({ key: "leaderboard_visible", value: true });
   const row = await db.query.appSettings.findFirst({ where: eq(appSettings.key, "leaderboard_visible") });
   expect(row!.value).toBe(true);
+});
+
+test("work name must not be blank", async () => {
+  await expect(db.insert(works).values({ name: "   " })).rejects.toMatchObject(pgError(/works_name_not_blank/));
 });

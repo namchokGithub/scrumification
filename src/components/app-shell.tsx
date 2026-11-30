@@ -12,6 +12,7 @@ function menuFor(user: CurrentUser): MenuItem[] {
   items.push({ href: "/check-in", label: "เช็กอิน" });
   items.push({ href: "/shop", label: "ร้านค้า" });
   items.push({ href: "/leaderboard", label: "Leaderboard" });
+  items.push({ href: "/kanban", label: "Kanban" });
   items.push({ href: "/teams", label: "ทีมทั้งหมด" });
   if (user.teamId !== null) items.push({ href: `/teams/${user.teamId}`, label: "ทีมของฉัน" });
   if (canViewReports(user)) items.push({ href: "/reports/activities", label: "รายงาน" });
@@ -23,6 +24,7 @@ function menuFor(user: CurrentUser): MenuItem[] {
   if (isAdmin(user)) items.push({ href: "/admin/shop", label: "จัดการร้านค้า" });
   if (isAdmin(user)) items.push({ href: "/admin/item-requests", label: "คำขอใช้ไอเทม" });
   if (isAdmin(user)) items.push({ href: "/admin/individual-awards", label: "รางวัลรายบุคคล" });
+  if (isAdmin(user)) items.push({ href: "/admin/works", label: "จัดการงาน" });
   // Later slices add menu items here.
   return items;
 }
