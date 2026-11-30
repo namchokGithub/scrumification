@@ -290,6 +290,8 @@ feature ที่คาดไว้: `auth`, `teams`, `activities` (รวมเ
 | `/admin/reports/activities` | เช็กอินตามช่วงวันที่และทีม (วันที่, กิจกรรม, ผู้เล่น, ผู้เช็กอินให้, สถานะยกเลิก) | Activity Report |
 | `/admin/reports/achievements` | ต่อทีม ต่อ achievement: จำนวนเช็กอินที่นับ และแต้มที่ได้ | Achievement Report |
 
+หมายเหตุ (slice 6): หน้า report ย้ายไปอยู่ที่ `/reports/activities` และ `/reports/achievements` เพราะ Product Owner ต้องดู report ได้ (หัวข้อ 7) แต่ทุกหน้าใต้ `/admin` ต้องเป็น admin
+
 ระบบเดิมมีหน้า "Roles Management" ซึ่งไม่ทำต่อ เพราะ role เป็น enum ตายตัวแล้ว
 
 ### Import CSV

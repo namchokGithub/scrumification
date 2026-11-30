@@ -12,6 +12,7 @@ import { listUsers } from "@/features/users/service";
 import { ROLE_LABELS } from "@/lib/role-labels";
 import { requireAdmin } from "@/lib/session";
 import { AddUserButton } from "./add-user-button";
+import { ImportCsvButton } from "./import-csv-button";
 import { UserRowActions } from "./user-row-actions";
 
 export default async function AdminUsersPage() {
@@ -23,7 +24,10 @@ export default async function AdminUsersPage() {
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-semibold">จัดการผู้ใช้</h1>
-        <AddUserButton teams={teamOptions} />
+        <div className="flex gap-2">
+          <ImportCsvButton />
+          <AddUserButton teams={teamOptions} />
+        </div>
       </div>
       <Table>
         <TableHeader>

@@ -5,7 +5,8 @@ import { teams, users } from "@/db/schema";
 import { resetDemo } from "@/db/seed";
 import { verifyCredentials } from "@/features/auth/service";
 import type { Actor } from "@/lib/permissions";
-import { createUser, deleteUser, listUsers, setUserActive, updateUser } from "./service";
+import { CsvImportError } from "@/lib/errors";
+import { createUser, deleteUser, importUsersCsv, listUsers, setUserActive, updateUser } from "./service";
 
 let admin: Actor, team0: number, protectedId: number, playerId: number;
 beforeEach(async () => {
@@ -125,4 +126,34 @@ test("mentor and product_owner cannot update, deactivate or delete", async () =>
 });
 test("setUserActive on protected account rejected even when activating", async () => {
   await expect(setUserActive(admin, protectedId, true)).rejects.toMatchObject({ code: "PROTECTED" });
+});
+
+test("CSV import is admin-only", async () => {
+  await expect(
+    importUsersCsv({ id: playerId, role: "player", teamId: team0 }, "a,newuser1,password1\n"),
+  ).rejects.toMatchObject({ code: "FORBIDDEN" });
+});
+
+test("CSV import creates players who can log in", async () => {
+  const csv = "name,username,password,code,team\nนำเข้า หนึ่ง,import-one,password1,ประธานมกุล,0\nนำเข้า สอง,import-two,password2\n";
+  expect(await importUsersCsv(admin, csv)).toEqual({ created: 2 });
+  expect(await verifyCredentials("import-one", "password1")).toMatchObject({ role: "player", teamId: team0 });
+  expect(await verifyCredentials("import-two", "password2")).toMatchObject({ teamId: null });
+});
+
+test("CSV import is all-or-nothing when a username already exists", async () => {
+  const before = await db.$count(users);
+  const csv = "name,username,password\nใหม่,import-new,password1\nซ้ำ,P0-1,password1\n";
+  await expect(importUsersCsv(admin, csv)).rejects.toMatchObject({
+    code: "VALIDATION",
+    errors: [{ row: 3, message: "ชื่อผู้ใช้ p0-1 มีอยู่ในระบบแล้ว" }],
+  });
+  expect(await db.$count(users)).toBe(before);
+});
+
+test("CSV import rejects parse errors and oversized files", async () => {
+  await expect(importUsersCsv(admin, "a,ab,password1\n")).rejects.toBeInstanceOf(CsvImportError);
+  await expect(importUsersCsv(admin, "x".repeat(200_001))).rejects.toMatchObject({
+    errors: [{ row: 0, message: "ไฟล์ใหญ่เกินไป (สูงสุด 200 KB)" }],
+  });
 });

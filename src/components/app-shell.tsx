@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { logoutAction } from "@/app/(auth)/login/actions";
 import { Button } from "@/components/ui/button";
 import type { CurrentUser } from "@/features/auth/service";
-import { isAdmin } from "@/lib/permissions";
+import { canViewReports, isAdmin } from "@/lib/permissions";
 
 type MenuItem = { href: string; label: string };
 
@@ -14,7 +14,9 @@ function menuFor(user: CurrentUser): MenuItem[] {
   items.push({ href: "/leaderboard", label: "Leaderboard" });
   items.push({ href: "/teams", label: "ทีมทั้งหมด" });
   if (user.teamId !== null) items.push({ href: `/teams/${user.teamId}`, label: "ทีมของฉัน" });
+  if (canViewReports(user)) items.push({ href: "/reports/activities", label: "รายงาน" });
   if (isAdmin(user)) items.push({ href: "/admin/users", label: "จัดการผู้ใช้" });
+  if (isAdmin(user)) items.push({ href: "/admin/teams", label: "จัดการทีม" });
   if (isAdmin(user)) items.push({ href: "/admin/activities", label: "จัดการกิจกรรม" });
   if (isAdmin(user)) items.push({ href: "/admin/achievements", label: "จัดการ achievement" });
   if (isAdmin(user)) items.push({ href: "/admin/special-awards", label: "รางวัลพิเศษ" });

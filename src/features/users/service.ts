@@ -1,10 +1,11 @@
-import { and, asc, eq, ne, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, ne, sql } from "drizzle-orm";
 import { db } from "@/db/client";
 import { teams, users, type Role } from "@/db/schema";
-import { DomainError } from "@/lib/errors";
+import { CsvImportError, DomainError } from "@/lib/errors";
 import { pgCode } from "@/lib/pg-error";
 import { hashPassword } from "@/lib/password";
 import { assertAdmin, type Actor } from "@/lib/permissions";
+import { MAX_IMPORT_BYTES, parseUserCsv } from "./csv";
 import { createUserSchema, updateUserSchema } from "./schema";
 
 export type UserListItem = {
@@ -133,4 +134,53 @@ export async function deleteUser(actor: Actor, id: number): Promise<void> {
     }
     throw e;
   }
+}
+
+/** Imports players from CSV text. All rows are validated first; any problem means nothing is saved. */
+export async function importUsersCsv(actor: Actor, csvText: string): Promise<{ created: number }> {
+  assertAdmin(actor);
+  if (Buffer.byteLength(csvText, "utf8") > MAX_IMPORT_BYTES) {
+    throw new CsvImportError([{ row: 0, message: "ไฟล์ใหญ่เกินไป (สูงสุด 200 KB)" }]);
+  }
+  const allTeams = await db
+    .select({ id: teams.id, name: teams.name, displayOrder: teams.displayOrder })
+    .from(teams);
+  const parsed = parseUserCsv(csvText, allTeams);
+  if (!parsed.ok) throw new CsvImportError(parsed.errors);
+
+  const taken = new Set(
+    (
+      await db
+        .select({ username: users.username })
+        .from(users)
+        .where(inArray(users.username, parsed.rows.map((r) => r.username)))
+    ).map((u) => u.username),
+  );
+  const clashes = parsed.rows
+    .filter((r) => taken.has(r.username))
+    .map((r) => ({ row: r.row, message: `ชื่อผู้ใช้ ${r.username} มีอยู่ในระบบแล้ว` }));
+  if (clashes.length > 0) throw new CsvImportError(clashes);
+
+  const values: (typeof users.$inferInsert)[] = [];
+  for (const r of parsed.rows) {
+    values.push({
+      name: r.name,
+      username: r.username,
+      passwordHash: await hashPassword(r.password),
+      role: "player" as const,
+      teamId: r.teamId,
+      position: r.position,
+    });
+  }
+  try {
+    await db.transaction(async (tx) => {
+      await tx.insert(users).values(values);
+    });
+  } catch (e) {
+    if (pgCode(e) === "23505") {
+      throw new CsvImportError([{ row: 0, message: "มีชื่อผู้ใช้ซ้ำกับที่เพิ่งสร้าง กรุณาลองใหม่" }]);
+    }
+    throw e;
+  }
+  return { created: values.length };
 }
