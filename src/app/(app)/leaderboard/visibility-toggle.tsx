@@ -17,7 +17,8 @@ export function VisibilityToggle({ visible }: { visible: boolean }) {
         onClick={() =>
           startTransition(async () => {
             const r = await setLeaderboardVisibleAction(!visible);
-            if (!r.ok) toast.error(r.error);
+            if (r.ok) toast.success(visible ? "ซ่อน Leaderboard แล้ว" : "เปิด Leaderboard แล้ว");
+            else toast.error(r.error);
           })
         }
       >

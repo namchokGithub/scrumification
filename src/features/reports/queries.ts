@@ -45,7 +45,6 @@ export type ActivityReportRow = {
 export const ACTIVITY_REPORT_LIMIT = 2000;
 
 /** Check-ins (including cancelled ones) in a date range; `truncated` = more rows than the limit exist. */
-// Team = the player's current team.
 export async function activityReport(
   actor: Actor,
   input: unknown,
@@ -56,6 +55,13 @@ export async function activityReport(
   const player = alias(users, "player");
   const checker = alias(users, "checker");
   const limit = opts.limit ?? ACTIVITY_REPORT_LIMIT;
+  // Team that received the points for this check-in (ledger); falls back to the player's current team
+  // when the activity has no achievements.
+  const teamAtCheckIn = sql`COALESCE((
+    SELECT pt.team_id FROM point_transactions pt
+    WHERE pt.check_in_id = ${sql.identifier("check_ins")}.${sql.identifier("id")} AND pt.kind = 'checkin'
+    LIMIT 1
+  ), ${player.teamId})`;
   const rows = await db
     .select({
       checkInId: checkIns.id,
@@ -71,12 +77,12 @@ export async function activityReport(
     .innerJoin(activities, eq(activities.id, checkIns.activityId))
     .innerJoin(player, eq(player.id, checkIns.userId))
     .innerJoin(checker, eq(checker.id, checkIns.checkedInBy))
-    .leftJoin(teams, eq(teams.id, player.teamId))
+    .leftJoin(teams, sql`${teams.id} = ${teamAtCheckIn}`)
     .where(
       and(
         gte(checkIns.checkinDate, from),
         lte(checkIns.checkinDate, to),
-        teamId ? eq(player.teamId, teamId) : undefined,
+        teamId ? sql`${teamAtCheckIn} = ${teamId}` : undefined,
       ),
     )
     .orderBy(desc(checkIns.checkinDate), asc(activities.name), asc(teams.displayOrder), asc(player.name))

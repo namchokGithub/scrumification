@@ -75,3 +75,13 @@ test("out-of-range team ids are rejected, not sent to Postgres", async () => {
   await expect(activityReport(admin, { ...range, teamId: 99999999999 })).rejects.toBeInstanceOf(ZodError);
   await expect(achievementReport(admin, 99999999999)).rejects.toBeInstanceOf(ZodError);
 });
+
+test("check-in report shows and filters by the team at check-in time", async () => {
+  const [t0, t5] = [(await listTeams())[0], (await listTeams())[5]];
+  const p01 = (await db.query.users.findFirst({ where: eq(users.username, "p0-1") }))!;
+  await db.update(users).set({ teamId: t5.id }).where(eq(users.id, p01.id));
+  const { rows } = await activityReport(admin, { ...range, teamId: t0.id });
+  expect(rows).toHaveLength(3);
+  expect(rows.find((r) => r.playerName === p01.name)).toMatchObject({ teamName: "มกุล 0" });
+  expect((await activityReport(admin, { ...range, teamId: t5.id })).rows).toHaveLength(0);
+});

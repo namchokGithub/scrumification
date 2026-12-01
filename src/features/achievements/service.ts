@@ -14,6 +14,8 @@ export type AchievementRow = {
   kind: "activity" | "special";
   activityId: number | null;
   activityName: string | null;
+  /** Has ledger rows or special awards: kind/activity are frozen and it can't be deleted. */
+  hasHistory: boolean;
 };
 
 async function loadAchievement(id: number) {
@@ -47,6 +49,10 @@ export async function listAchievements(actor: Actor): Promise<AchievementRow[]> 
       kind: achievements.kind,
       activityId: achievements.activityId,
       activityName: activities.name,
+      hasHistory: sql<boolean>`(
+        EXISTS (SELECT 1 FROM point_transactions pt WHERE pt.achievement_id = ${sql.identifier("achievements")}.${sql.identifier("id")})
+        OR EXISTS (SELECT 1 FROM special_awards sa WHERE sa.achievement_id = ${sql.identifier("achievements")}.${sql.identifier("id")})
+      )`,
     })
     .from(achievements)
     .leftJoin(activities, eq(activities.id, achievements.activityId))

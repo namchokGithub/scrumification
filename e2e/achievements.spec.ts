@@ -13,13 +13,19 @@ test("admin creates an activity achievement", async ({ page }) => {
   await expect(page.getByRole("row", { name: /ตรงเวลา E2E/ })).toContainText("Daily Scrum");
 });
 
-test("used achievement cannot be deleted", async ({ page }) => {
+test("used achievement can't be deleted and its type/activity are locked", async ({ page }) => {
   await login(page, "demo-scrummaster");
   await expect(page).toHaveURL("/");
   await page.goto("/admin/achievements");
-  await page.getByRole("row", { name: /ลงทะเบียนครบ/ }).getByRole("button", { name: "ลบ" }).click();
-  await page.getByRole("button", { name: "ยืนยันการลบ" }).click();
-  await expect(page.getByText("achievement นี้มีประวัติแต้มแล้ว ลบไม่ได้")).toBeVisible();
+  const row = page.getByRole("row", { name: /ลงทะเบียนครบ/ });
+  await expect(row.getByRole("button", { name: "ลบ" })).toHaveCount(0);
+  await row.getByRole("button", { name: "แก้ไข" }).click();
+  await expect(page.getByLabel("ประเภท")).toBeDisabled();
+  await expect(page.getByText("เปลี่ยนประเภทหรือกิจกรรมไม่ได้ เพราะมีประวัติแต้มแล้ว")).toBeVisible();
+  await expect(page.getByText("การแก้แต้มมีผลกับรายการใหม่เท่านั้น")).toBeVisible();
+  // Save without changing points (other specs rely on 100): the locked fields still submit their values.
+  await page.getByRole("button", { name: "บันทึก" }).click();
+  await expect(page.getByText("บันทึก achievement แล้ว")).toBeVisible();
 });
 
 test("admin awards and revokes a special award", async ({ page }) => {

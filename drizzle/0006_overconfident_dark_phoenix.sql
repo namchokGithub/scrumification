@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX "individual_awards_name_unique" ON "individual_awards" USING btree ("name");

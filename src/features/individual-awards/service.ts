@@ -18,6 +18,9 @@ export type IndividualGrant = {
 };
 export type PlayerOption = { id: number; name: string; teamName: string | null };
 
+const nameTaken = (e: unknown) =>
+  pgCode(e) === "23505" ? new DomainError("CONFLICT", "มีรางวัลชื่อนี้แล้ว") : e;
+
 async function loadAward(id: number) {
   const row = await db.query.individualAwards.findFirst({ where: eq(individualAwards.id, id) });
   if (!row) throw new DomainError("NOT_FOUND", "ไม่พบรางวัล");
@@ -41,18 +44,26 @@ export async function listIndividualAwards(actor: Actor): Promise<IndividualAwar
 export async function createIndividualAward(actor: Actor, input: unknown): Promise<{ id: number }> {
   assertAdmin(actor);
   const data = individualAwardInputSchema.parse(input);
-  const [row] = await db.insert(individualAwards).values(data).returning({ id: individualAwards.id });
-  return { id: row.id };
+  try {
+    const [row] = await db.insert(individualAwards).values(data).returning({ id: individualAwards.id });
+    return { id: row.id };
+  } catch (e) {
+    throw nameTaken(e);
+  }
 }
 
 export async function updateIndividualAward(actor: Actor, id: number, input: unknown): Promise<void> {
   assertAdmin(actor);
   const data = individualAwardInputSchema.parse(input);
   await loadAward(id);
-  await db
-    .update(individualAwards)
-    .set({ ...data, updatedAt: sql`now()` })
-    .where(eq(individualAwards.id, id));
+  try {
+    await db
+      .update(individualAwards)
+      .set({ ...data, updatedAt: sql`now()` })
+      .where(eq(individualAwards.id, id));
+  } catch (e) {
+    throw nameTaken(e);
+  }
 }
 
 export async function deleteIndividualAward(actor: Actor, id: number): Promise<void> {

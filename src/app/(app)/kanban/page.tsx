@@ -23,8 +23,11 @@ export default async function KanbanPage() {
             className={`flex flex-col gap-3 rounded-md border border-t-4 bg-muted/30 p-3 ${COLUMN_STYLE[column]}`}
           >
             <h2 className="flex items-center justify-between font-semibold">
-              {column}
-              <span className="text-sm font-normal text-muted-foreground">{cards.length}</span>
+              {column}{" "}
+              <span className="text-sm font-normal text-muted-foreground">
+                <span className="sr-only">จำนวนการ์ด </span>
+                {cards.length}
+              </span>
             </h2>
             {cards.map((card) => (
               <article key={card.id} className="flex flex-col gap-1 rounded-md border bg-background p-3 text-sm">

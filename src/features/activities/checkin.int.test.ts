@@ -408,3 +408,21 @@ test("cancelling after the player moved team reverses points on the original tea
   expect(reversals.map((r) => r.teamId)).toEqual([t0, t0]);
   await assertLedgerConsistent(db);
 });
+
+test("admin can cancel an existing check-in of a deactivated player; nothing else is allowed for them", async () => {
+  const now = at("2026-11-28T10:00:00");
+  const before = await t0Balance();
+  await toggleCheckIn(mentor0, { activityId: actId, userId: p01, intent: "check_in" }, { now });
+  await db.update(users).set({ isActive: false }).where(eq(users.id, p01));
+  await expect(
+    toggleCheckIn(mentor0, { activityId: actId, userId: p01, intent: "cancel" }, { now }),
+  ).rejects.toMatchObject({ code: "VALIDATION", message: "ผู้ใช้นี้เช็กอินไม่ได้" });
+  await expect(
+    toggleCheckIn(admin, { activityId: actId, userId: p01, intent: "check_in", date: "2026-11-29" }, { now }),
+  ).rejects.toMatchObject({ code: "VALIDATION" });
+  await expect(
+    toggleCheckIn(admin, { activityId: actId, userId: p01, intent: "cancel" }, { now }),
+  ).resolves.toMatchObject({ status: "cancelled" });
+  expect(await t0Balance()).toBe(before);
+  await assertLedgerConsistent(db);
+});

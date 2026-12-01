@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { beforeEach, expect, test } from "vitest";
 import { db } from "@/db/client";
-import { checkIns, users } from "@/db/schema";
+import { achievements, checkIns, users } from "@/db/schema";
 import { resetDemo } from "@/db/seed";
 import type { Actor } from "@/lib/permissions";
 import {
@@ -74,4 +74,25 @@ test("unknown id → NOT_FOUND", async () => {
   await expect(updateActivity(admin, 999999, input)).rejects.toMatchObject({ code: "NOT_FOUND" });
   await expect(setActivityActive(admin, 999999, true)).rejects.toMatchObject({ code: "NOT_FOUND" });
   await expect(deleteActivity(admin, 999999)).rejects.toMatchObject({ code: "NOT_FOUND" });
+});
+
+test("narrowing the dates is refused while active check-ins fall outside the new range", async () => {
+  const { id } = await createActivity(admin, input); // 2026-11-27 .. 2026-11-30
+  await db.insert(checkIns).values({ activityId: id, userId: playerId, checkinDate: "2026-11-30", checkedInAt: new Date(), checkedInBy: admin.id });
+  await expect(updateActivity(admin, id, { ...input, endDate: "2026-11-29" })).rejects.toMatchObject({
+    code: "CONFLICT",
+    message: "มีเช็กอินวันที่ 30/11/2026 อยู่นอกช่วงใหม่ ยกเลิกเช็กอินก่อนหรือเลือกช่วงให้ครอบคลุม",
+  });
+  await expect(updateActivity(admin, id, { ...input, endDate: "2026-12-05" })).resolves.toBeUndefined();
+  await db.update(checkIns).set({ cancelledAt: new Date(), cancelledBy: admin.id }).where(eq(checkIns.activityId, id));
+  await expect(updateActivity(admin, id, { ...input, endDate: "2026-11-28" })).resolves.toBeUndefined();
+});
+
+test("an activity with only a linked achievement explains why it can't be deleted", async () => {
+  const { id } = await createActivity(admin, input);
+  await db.insert(achievements).values({ name: "ผูกไว้", points: 10, kind: "activity", activityId: id });
+  await expect(deleteActivity(admin, id)).rejects.toMatchObject({
+    code: "CONFLICT",
+    message: "กิจกรรมนี้มี achievement ผูกอยู่ ลบ achievement ก่อนหรือปิดใช้งานกิจกรรมแทน",
+  });
 });

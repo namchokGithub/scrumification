@@ -95,3 +95,12 @@ test("active players list is labelled with team", async () => {
   expect(list.find((p) => p.id === p02)).toMatchObject({ teamName: "มกุล 0" });
   expect(list.some((p) => p.id === mentor0Id)).toBe(false);
 });
+
+test("individual award names are unique", async () => {
+  await createIndividualAward(admin, { name: "ซ้ำกัน", detail: "" });
+  await expect(createIndividualAward(admin, { name: "ซ้ำกัน", detail: "" })).rejects.toMatchObject({
+    code: "CONFLICT", message: "มีรางวัลชื่อนี้แล้ว",
+  });
+  const { id } = await createIndividualAward(admin, { name: "อีกอัน", detail: "" });
+  await expect(updateIndividualAward(admin, id, { name: "ซ้ำกัน", detail: "" })).rejects.toMatchObject({ code: "CONFLICT" });
+});

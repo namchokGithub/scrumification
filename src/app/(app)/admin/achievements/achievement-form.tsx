@@ -13,6 +13,7 @@ export type FormAchievement = {
   points: number;
   kind: "activity" | "special";
   activityId: number | null;
+  hasHistory?: boolean;
 };
 export type ActivityOption = { id: number; name: string };
 
@@ -79,9 +80,13 @@ export function AchievementForm({
           defaultValue={kept?.points ?? achievement?.points}
           required
         />
+        {achievement?.hasHistory && (
+          <p className="text-xs text-muted-foreground">การแก้แต้มมีผลกับรายการใหม่เท่านั้น</p>
+        )}
         <FieldError errors={fieldErrors?.points} />
       </div>
       <KindAndActivity
+        locked={achievement?.hasHistory === true}
         initialKind={(kept?.kind ?? achievement?.kind ?? "activity") as "activity" | "special"}
         initialActivityId={kept?.activityId ?? achievement?.activityId?.toString() ?? ""}
         activities={activities}
@@ -96,11 +101,14 @@ export function AchievementForm({
 
 /** Remounts with the form (keyed), so its kind state starts from the latest submitted value. */
 function KindAndActivity({
+  locked,
   initialKind,
   initialActivityId,
   activities,
   errors,
 }: {
+  /** Has point history: kind/activity can't change, so the selects are read-only (values sent as hidden inputs). */
+  locked: boolean;
   initialKind: "activity" | "special";
   initialActivityId: string;
   activities: ActivityOption[];
@@ -109,11 +117,19 @@ function KindAndActivity({
   const [kind, setKind] = useState(initialKind);
   return (
     <>
+      {locked && (
+        <>
+          <input type="hidden" name="kind" value={initialKind} />
+          <input type="hidden" name="activityId" value={initialActivityId} />
+          <p className="text-xs text-muted-foreground">เปลี่ยนประเภทหรือกิจกรรมไม่ได้ เพราะมีประวัติแต้มแล้ว</p>
+        </>
+      )}
       <div className="flex flex-col gap-2">
         <Label htmlFor="achf-kind">ประเภท</Label>
         <select
           id="achf-kind"
-          name="kind"
+          name={locked ? undefined : "kind"}
+          disabled={locked}
           className={selectClass}
           value={kind}
           onChange={(e) => setKind(e.target.value as "activity" | "special")}
@@ -127,9 +143,9 @@ function KindAndActivity({
         <Label htmlFor="achf-activity">กิจกรรม</Label>
         <select
           id="achf-activity"
-          name="activityId"
+          name={locked ? undefined : "activityId"}
           className={selectClass}
-          disabled={kind === "special"}
+          disabled={locked || kind === "special"}
           defaultValue={initialActivityId}
         >
           <option value="">– เลือกกิจกรรม –</option>

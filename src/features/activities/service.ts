@@ -1,6 +1,6 @@
-import { asc, desc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, isNull, lt, or, sql } from "drizzle-orm";
 import { db } from "@/db/client";
-import { activities } from "@/db/schema";
+import { achievements, activities, checkIns } from "@/db/schema";
 import { DomainError } from "@/lib/errors";
 import { pgCode } from "@/lib/pg-error";
 import { assertAdmin, type Actor } from "@/lib/permissions";
@@ -49,6 +49,23 @@ export async function updateActivity(actor: Actor, id: number, input: unknown): 
   assertAdmin(actor);
   const data = activityInputSchema.parse(input);
   await loadActivity(id);
+  // Don't strand active check-ins outside the dates: they could no longer be corrected.
+  const outside = await db
+    .selectDistinct({ date: checkIns.checkinDate })
+    .from(checkIns)
+    .where(
+      and(
+        eq(checkIns.activityId, id),
+        isNull(checkIns.cancelledAt),
+        or(lt(checkIns.checkinDate, data.startDate), gt(checkIns.checkinDate, data.endDate)),
+      ),
+    )
+    .orderBy(checkIns.checkinDate)
+    .limit(3);
+  if (outside.length > 0) {
+    const dates = outside.map(({ date }) => date.split("-").reverse().join("/")).join(", ");
+    throw new DomainError("CONFLICT", `มีเช็กอินวันที่ ${dates} อยู่นอกช่วงใหม่ ยกเลิกเช็กอินก่อนหรือเลือกช่วงให้ครอบคลุม`);
+  }
   await db
     .update(activities)
     .set({ ...data, updatedAt: sql`now()` })
@@ -65,6 +82,12 @@ export async function setActivityActive(actor: Actor, id: number, isActive: bool
 export async function deleteActivity(actor: Actor, id: number): Promise<void> {
   assertAdmin(actor);
   await loadActivity(id);
+  if ((await db.$count(checkIns, eq(checkIns.activityId, id))) > 0) {
+    throw new DomainError("CONFLICT", "กิจกรรมนี้มีการเช็กอินแล้ว ให้ปิดใช้งานแทนการลบ");
+  }
+  if ((await db.$count(achievements, eq(achievements.activityId, id))) > 0) {
+    throw new DomainError("CONFLICT", "กิจกรรมนี้มี achievement ผูกอยู่ ลบ achievement ก่อนหรือปิดใช้งานกิจกรรมแทน");
+  }
   try {
     await db.delete(activities).where(eq(activities.id, id));
   } catch (e) {

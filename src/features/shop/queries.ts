@@ -4,6 +4,7 @@ import { db, type Db, type Tx } from "@/db/client";
 import { itemUseRequests, purchases, shopItems, teams, users } from "@/db/schema";
 import { assertAdmin, type Actor } from "@/lib/permissions";
 import { bangkokDate, bangkokTime } from "@/lib/time";
+import { saleStatus, type SaleStatus } from "./sale-status";
 import type { ShopItemType } from "./schema";
 
 /**
@@ -44,6 +45,9 @@ export type ShopItemView = {
   soldToday: number;
   saleStartTime: string | null;
   saleEndTime: string | null;
+  saleStartDate: string | null;
+  saleEndDate: string | null;
+  status: SaleStatus;
   onSale: boolean;
   owned: number;
 };
@@ -72,18 +76,10 @@ export async function listShopForTeam(teamId: number, now: Date): Promise<ShopIt
     .from(shopItems)
     .where(eq(shopItems.isActive, true))
     .orderBy(asc(shopItems.type), asc(shopItems.name));
-  return rows.map(({ saleStartDate, saleEndDate, ...r }) => ({
-    ...r,
-    onSale:
-      r.type === "common" ||
-      (r.type === "special" && (r.stock ?? 0) > 0) ||
-      (r.type === "daily" &&
-        (saleStartDate === null || today >= saleStartDate) &&
-        (saleEndDate === null || today <= saleEndDate) &&
-        time >= r.saleStartTime! &&
-        time <= r.saleEndTime! &&
-        r.soldToday < r.dailyLimit!),
-  }));
+  return rows.map((r) => {
+    const status = saleStatus(r, today, time, r.soldToday);
+    return { ...r, status, onSale: status === "on_sale" };
+  });
 }
 
 export type InventoryRow = {

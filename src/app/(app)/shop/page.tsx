@@ -8,7 +8,8 @@ import { listTeams } from "@/features/teams/queries";
 import { canActOnTeam, canViewTeamPrivate, isAdmin } from "@/lib/permissions";
 import { formatPoints } from "@/lib/points";
 import { requireUser } from "@/lib/session";
-import { ITEM_TYPE_LABELS } from "@/lib/shop-labels";
+import { saleStatusText } from "@/features/shop/sale-status";
+import { ITEM_TYPE_LABELS, formatDate } from "@/lib/shop-labels";
 import { pickViewTeam } from "@/lib/team-picker";
 import { BuyForm } from "./buy-form";
 import { UseButton } from "./use-button";
@@ -18,7 +19,11 @@ const hhmm = (t: string | null) => (t ?? "").slice(0, 5);
 function conditions(item: ShopItemView) {
   if (item.type === "daily") {
     const left = Math.max(item.dailyLimit! - item.soldToday, 0);
-    return `วันนี้เหลือ ${left}/${item.dailyLimit} · ขาย ${hhmm(item.saleStartTime)}–${hhmm(item.saleEndTime)}`;
+    const dates =
+      item.saleStartDate || item.saleEndDate
+        ? ` · ${item.saleStartDate ? formatDate(item.saleStartDate) : "…"} – ${item.saleEndDate ? formatDate(item.saleEndDate) : "…"}`
+        : "";
+    return `วันนี้เหลือ ${left}/${item.dailyLimit} · ขาย ${hhmm(item.saleStartTime)}–${hhmm(item.saleEndTime)}${dates}`;
   }
   if (item.type === "special") return `เหลือ ${item.stock} ชิ้น`;
   return null;
@@ -73,6 +78,9 @@ export default async function ShopPage({ searchParams }: PageProps<"/shop">) {
             <p className="font-medium">{item.price} แต้ม</p>
             {conditions(item) && <p className="text-sm text-muted-foreground">{conditions(item)}</p>}
             {canAct && <BuyForm teamId={team.id} item={item} disabled={!item.onSale} />}
+            {saleStatusText(item.status, item) && (
+              <p className="text-sm text-amber-700 dark:text-amber-400">{saleStatusText(item.status, item)}</p>
+            )}
           </article>
         ))}
       </div>

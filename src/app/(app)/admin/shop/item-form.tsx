@@ -16,8 +16,6 @@ function FieldError({ errors }: { errors?: string[] }) {
   return errors?.length ? <p className="text-sm text-destructive">{errors[0]}</p> : null;
 }
 
-const hhmm = (t: string | null | undefined) => (t ? t.slice(0, 5) : "");
-
 export function ItemForm({
   action,
   item,
@@ -59,6 +57,7 @@ export function ItemForm({
       {/* Stock as rendered: the server refuses the save if it changed meanwhile. */}
       {item?.type === "special" && <input type="hidden" name="expectedStock" value={item.stock ?? ""} />}
       <TypeFields
+        locked={item?.hasPurchases === true}
         initialType={(kept?.type ?? item?.type ?? "common") as ItemType}
         value={value}
         errors={errors}
@@ -72,10 +71,13 @@ export function ItemForm({
 
 /** Remounts with the keyed form, so the selected type starts from the latest submitted value. */
 function TypeFields({
+  locked,
   initialType,
   value,
   errors,
 }: {
+  /** Bought already: the type can't change, so the select is read-only (value sent as a hidden input). */
+  locked: boolean;
   initialType: ItemType;
   value: (k: keyof ShopItemRow, fallback?: string) => string;
   errors?: Record<string, string[]>;
@@ -87,7 +89,7 @@ function TypeFields({
       <Input
         id={id}
         name={name}
-        defaultValue={props.type === "time" ? hhmm(value(name)) : value(name)}
+        defaultValue={value(name)}
         {...props}
       />
       <FieldError errors={errors?.[name]} />
@@ -97,9 +99,11 @@ function TypeFields({
     <>
       <div className="flex flex-col gap-2">
         <Label htmlFor="sf-type">ประเภท</Label>
+        {locked && <input type="hidden" name="type" value={initialType} />}
         <select
           id="sf-type"
-          name="type"
+          name={locked ? undefined : "type"}
+          disabled={locked}
           className={selectClass}
           value={type}
           onChange={(e) => setType(e.target.value as ItemType)}
@@ -108,6 +112,7 @@ function TypeFields({
           <option value="daily">รายวัน</option>
           <option value="special">พิเศษ</option>
         </select>
+        {locked && <p className="text-xs text-muted-foreground">เปลี่ยนประเภทไม่ได้ เพราะมีการซื้อแล้ว</p>}
         <FieldError errors={errors?.type} />
       </div>
       {field("sf-price", "price", "ราคา", { type: "number", min: 1, max: 100000, required: true })}
@@ -115,8 +120,8 @@ function TypeFields({
       {type === "daily" && (
         <>
           {field("sf-daily-limit", "dailyLimit", "จำนวนต่อวัน", { type: "number", min: 1, required: true })}
-          {field("sf-sale-start-time", "saleStartTime", "เวลาเริ่มขาย", { type: "time", required: true })}
-          {field("sf-sale-end-time", "saleEndTime", "เวลาสิ้นสุดขาย", { type: "time", required: true })}
+          {field("sf-sale-start-time", "saleStartTime", "เวลาเริ่มขาย", { type: "time", step: 1, required: true })}
+          {field("sf-sale-end-time", "saleEndTime", "เวลาสิ้นสุดขาย", { type: "time", step: 1, required: true })}
           {field("sf-sale-start-date", "saleStartDate", "วันที่เริ่มขาย", { type: "date" })}
           {field("sf-sale-end-date", "saleEndDate", "วันที่สิ้นสุดขาย", { type: "date" })}
         </>

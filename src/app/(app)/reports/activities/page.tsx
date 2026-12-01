@@ -78,7 +78,7 @@ export default async function ActivityReportPage({ searchParams }: PageProps<"/r
               <TableHead>วันที่</TableHead>
               <TableHead>กิจกรรม</TableHead>
               <TableHead>ผู้เล่น</TableHead>
-              <TableHead>ทีม</TableHead>
+              <TableHead>ทีม (ตอนเช็กอิน)</TableHead>
               <TableHead>ผู้เช็กอินให้</TableHead>
               <TableHead>เวลา</TableHead>
               <TableHead>สถานะ</TableHead>
@@ -92,7 +92,12 @@ export default async function ActivityReportPage({ searchParams }: PageProps<"/r
                 <TableCell>{r.playerName}</TableCell>
                 <TableCell>{r.teamName ?? "–"}</TableCell>
                 <TableCell>{r.checkedInByName}</TableCell>
-                <TableCell>{bangkokTime(r.checkedInAt).slice(0, 5)}</TableCell>
+                <TableCell>
+                  {/* Back-dated check-ins: show the day the button was actually pressed. */}
+                  {bangkokDate(r.checkedInAt) === r.checkinDate
+                    ? bangkokTime(r.checkedInAt).slice(0, 5)
+                    : `${formatDate(bangkokDate(r.checkedInAt))} ${bangkokTime(r.checkedInAt).slice(0, 5)}`}
+                </TableCell>
                 <TableCell>{r.cancelled ? <Badge variant="secondary">ยกเลิกแล้ว</Badge> : "ปกติ"}</TableCell>
               </TableRow>
             ))}

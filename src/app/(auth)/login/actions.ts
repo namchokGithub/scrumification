@@ -2,6 +2,7 @@
 
 import { AuthError } from "next-auth";
 import { signIn, signOut } from "@/auth";
+import { safeCallbackPath } from "@/lib/callback-path";
 
 export type LoginState = { ok: false; error: string } | null;
 
@@ -13,7 +14,7 @@ export async function loginAction(
     await signIn("credentials", {
       username: formData.get("username"),
       password: formData.get("password"),
-      redirectTo: "/",
+      redirectTo: safeCallbackPath(formData.get("callbackUrl")),
     });
   } catch (error) {
     if (error instanceof AuthError) {

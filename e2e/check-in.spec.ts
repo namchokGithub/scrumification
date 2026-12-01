@@ -50,3 +50,43 @@ test("home lists today's activities", async ({ page }) => {
     page.getByRole("listitem").filter({ hasText: "ลงทะเบียนเข้าค่าย" }),
   ).toBeVisible();
 });
+
+test("admin can cancel a deactivated player's check-in from the check-in page", async ({ page }) => {
+  await login(page, "demo-scrummaster");
+  await expect(page).toHaveURL("/");
+  // p2-2 (team มกุล 2) has a seeded check-in for yesterday in "ลงทะเบียนเข้าค่าย".
+  await page.goto("/admin/users");
+  const userRow = page.getByRole("row", { name: /p2-2/ });
+  const name = (await userRow.getByRole("cell").first().textContent())!.trim();
+  const openYesterday = async () => {
+    await page.goto("/check-in");
+    await page.getByRole("link", { name: "มกุล 2", exact: true }).click();
+    const today = await page.getByLabel("วันที่").inputValue();
+    const d = new Date(`${today}T00:00:00Z`);
+    d.setUTCDate(d.getUTCDate() - 1);
+    await page.getByLabel("วันที่").fill(d.toISOString().slice(0, 10));
+    await page.getByRole("button", { name: "ดู" }).click();
+    return page.getByRole("region", { name: "ลงทะเบียนเข้าค่าย" }).getByRole("row", { name: new RegExp(name) });
+  };
+  await userRow.getByRole("button", { name: "ปิดใช้งาน" }).click();
+  await expect(userRow.getByRole("button", { name: "เปิดใช้งาน" })).toBeVisible();
+  try {
+    const row = await openYesterday();
+    await expect(row).toContainText("ปิดใช้งาน");
+    await row.getByRole("button", { name: "ยกเลิก" }).click();
+    await expect(row).toHaveCount(0); // a deactivated player without a check-in is not listed
+  } finally {
+    // Restore seeded state for later specs: reactivate, then check in again for yesterday.
+    await page.goto("/admin/users");
+    const restore = page.getByRole("row", { name: /p2-2/ });
+    if (await restore.getByRole("button", { name: "เปิดใช้งาน" }).count()) {
+      await restore.getByRole("button", { name: "เปิดใช้งาน" }).click();
+      await expect(restore.getByRole("button", { name: "ปิดใช้งาน" })).toBeVisible();
+    }
+    const row = await openYesterday();
+    if (await row.getByRole("button", { name: "เช็กอิน" }).count()) {
+      await row.getByRole("button", { name: "เช็กอิน" }).click();
+      await expect(row.getByRole("button", { name: "ยกเลิก" })).toBeVisible();
+    }
+  }
+});

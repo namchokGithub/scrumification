@@ -82,3 +82,11 @@ test("unused achievement can be deleted; unknown id is NOT_FOUND", async () => {
   await expect(deleteAchievement(admin, id)).rejects.toMatchObject({ code: "NOT_FOUND", message: "ไม่พบ achievement" });
   await expect(updateAchievement(admin, id, input())).rejects.toMatchObject({ code: "NOT_FOUND" });
 });
+
+test("list tells which achievements already have point history", async () => {
+  const { id } = await createAchievement(admin, input());
+  const list = await listAchievements(admin);
+  expect(list.find((a) => a.name === "ลงทะเบียนครบ")).toMatchObject({ hasHistory: true });
+  expect(list.find((a) => a.name === "ทีมนำเสนอยอดเยี่ยม")).toMatchObject({ hasHistory: true });
+  expect(list.find((a) => a.id === id)).toMatchObject({ hasHistory: false });
+});

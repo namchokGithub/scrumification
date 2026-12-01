@@ -21,6 +21,8 @@ export type ShopItemRow = {
   saleStartDate: string | null;
   saleEndDate: string | null;
   isActive: boolean;
+  /** Has purchases: its type is frozen and it can't be deleted. */
+  hasPurchases: boolean;
 };
 
 async function loadItem(id: number) {
@@ -46,6 +48,7 @@ export async function listShopItems(actor: Actor): Promise<ShopItemRow[]> {
       saleStartDate: shopItems.saleStartDate,
       saleEndDate: shopItems.saleEndDate,
       isActive: shopItems.isActive,
+      hasPurchases: sql<boolean>`EXISTS (SELECT 1 FROM purchases p WHERE p.shop_item_id = ${sql.identifier("shop_items")}.${sql.identifier("id")})`,
     })
     .from(shopItems)
     .orderBy(asc(shopItems.type), asc(shopItems.name));

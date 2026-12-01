@@ -36,3 +36,12 @@ test("logout returns to login", async ({ page }) => {
   await page.getByRole("button", { name: "ออกจากระบบ" }).click();
   await expect(page).toHaveURL(/\/login/);
 });
+
+test("after login the user lands on the page they first asked for", async ({ page }) => {
+  await page.goto("/shop");
+  await expect(page).toHaveURL(/\/login/);
+  await page.getByLabel("ชื่อผู้ใช้").fill("demo-player");
+  await page.getByLabel("รหัสผ่าน").fill("demo1234");
+  await page.getByRole("button", { name: "เข้าสู่ระบบ" }).click();
+  await expect(page).toHaveURL(/\/shop$/);
+});

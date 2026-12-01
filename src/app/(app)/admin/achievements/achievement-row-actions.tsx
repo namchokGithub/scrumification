@@ -43,9 +43,11 @@ export function AchievementRowActions({
       <Button variant="outline" size="sm" onClick={() => setEditOpen(true)}>
         แก้ไข
       </Button>
-      <Button variant="destructive" size="sm" onClick={() => setDeleteOpen(true)}>
-        ลบ
-      </Button>
+      {!achievement.hasHistory && (
+        <Button variant="destructive" size="sm" onClick={() => setDeleteOpen(true)}>
+          ลบ
+        </Button>
+      )}
       <Dialog open={editOpen} onOpenChange={setEditOpen}>
         <DialogContent>
           <DialogHeader>

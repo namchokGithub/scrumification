@@ -122,13 +122,22 @@ export default async function CheckInPage({ searchParams }: PageProps<"/check-in
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {players.map((p) => {
+                {[
+                  ...players.map((p) => ({ id: p.id, name: p.name, inactive: false })),
+                  // Deactivated players still holding a check-in: shown so an admin can cancel it.
+                  ...checkIns
+                    .filter((c) => c.activityId === a.id && !c.userActive)
+                    .map((c) => ({ id: c.userId, name: c.userName, inactive: true })),
+                ].map((p) => {
                   const entry = checkIns.find((c) => c.activityId === a.id && c.userId === p.id);
                   return (
                     <TableRow key={p.id}>
-                      <TableCell>{p.name}</TableCell>
                       <TableCell>
-                        {canPress ? (
+                        {p.name}
+                        {p.inactive && <span className="ml-2 text-xs text-muted-foreground">(ปิดใช้งาน)</span>}
+                      </TableCell>
+                      <TableCell>
+                        {canPress && (!p.inactive || admin) ? (
                           <div className="flex items-center gap-3">
                             <CheckInButton
                               activityId={a.id}

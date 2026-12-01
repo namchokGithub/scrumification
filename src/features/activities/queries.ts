@@ -17,6 +17,9 @@ export type CheckInEntry = {
   userId: number;
   checkedInAt: Date;
   checkedInByName: string;
+  userName: string;
+  /** False for a deactivated player: only an admin may still cancel their check-in. */
+  userActive: boolean;
 };
 
 export async function listActivitiesOn(date: string): Promise<ActivitySummary[]> {
@@ -44,6 +47,8 @@ export async function listCheckIns(teamId: number, date: string): Promise<CheckI
       userId: checkIns.userId,
       checkedInAt: checkIns.checkedInAt,
       checkedInByName: checker.name,
+      userName: users.name,
+      userActive: users.isActive,
     })
     .from(checkIns)
     .innerJoin(users, eq(users.id, checkIns.userId))

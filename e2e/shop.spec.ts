@@ -8,6 +8,8 @@ test("player buys a common item and requests to use it", async ({ page }) => {
   await page.getByRole("link", { name: "ร้านค้า", exact: true }).click();
   await expect(page.getByLabel("ยอดคงเหลือ")).toHaveText("200");
   await page.getByRole("article", { name: "ขนมว่างประจำทีม" }).getByRole("button", { name: "ซื้อ" }).click();
+  await expect(page.getByRole("dialog")).toContainText("ซื้อ ขนมว่างประจำทีม 1 ชิ้น รวม 50 แต้ม?");
+  await page.getByRole("button", { name: "ยืนยันการซื้อ" }).click();
   await expect(page.getByLabel("ยอดคงเหลือ")).toHaveText("150");
   const row = page.getByRole("region", { name: "คลังของทีม" }).getByRole("row", { name: /ขนมว่างประจำทีม/ });
   await row.getByRole("button", { name: "ขอใช้" }).click();
@@ -38,6 +40,7 @@ test("approval shows once on the team's Home", async ({ page, browser }) => {
   await expect(player).toHaveURL("/");
   await player.goto("/shop");
   await player.getByRole("article", { name: "บัตรผ่านด่วน" }).getByRole("button", { name: "ซื้อ" }).click();
+  await player.getByRole("button", { name: "ยืนยันการซื้อ" }).click();
   const row = player.getByRole("region", { name: "คลังของทีม" }).getByRole("row", { name: /บัตรผ่านด่วน/ });
   await row.getByRole("button", { name: "ขอใช้" }).click();
   await expect(player.getByText("ส่งคำขอใช้แล้ว")).toBeVisible();
@@ -60,4 +63,35 @@ test("approval shows once on the team's Home", async ({ page, browser }) => {
   await expect(notice).toHaveAttribute("data-seen", "true"); // marked only after it was shown
   await mentor.reload();
   await expect(mentor.getByRole("region", { name: "การแจ้งเตือน" })).toHaveCount(0);
+});
+
+test("a failed purchase keeps the quantity, and unavailable items say why", async ({ page }) => {
+  await login(page, "demo-player");
+  await expect(page).toHaveURL("/");
+  await page.goto("/shop");
+  const secret = page.getByRole("article", { name: "ไอเทมลับ" });
+  await secret.getByLabel("จำนวน").fill("2");
+  await secret.getByRole("button", { name: "ซื้อ" }).click();
+  await expect(page.getByRole("dialog")).toContainText("รวม 600 แต้ม");
+  await page.getByRole("button", { name: "ยืนยันการซื้อ" }).click();
+  await expect(page.getByText("แต้มไม่พอ")).toBeVisible();
+  await expect(secret.getByLabel("จำนวน")).toHaveValue("2");
+  const ticket = page.getByRole("article", { name: "ตั๋วเลื่อนส่งงาน" }); // sells 12:00–13:00 only
+  const hour = Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Bangkok", hour: "2-digit", hourCycle: "h23" }).format(new Date()));
+  if (hour !== 12) {
+    await expect(ticket).toContainText(/ยังไม่ถึงเวลาขาย \(เปิด 12:00\)|หมดเวลาขายวันนี้ \(เปิดอีกครั้งพรุ่งนี้ 12:00\)/);
+    await expect(ticket.getByRole("button", { name: "ซื้อ" })).toBeDisabled();
+  }
+});
+
+test("pressing Enter in the quantity still asks for confirmation", async ({ page }) => {
+  await login(page, "demo-player");
+  await expect(page).toHaveURL("/");
+  await page.goto("/shop");
+  const card = page.getByRole("article", { name: "ขนมว่างประจำทีม" });
+  await card.getByLabel("จำนวน").fill("1");
+  await card.getByLabel("จำนวน").press("Enter");
+  await expect(page.getByRole("dialog")).toContainText("ซื้อ ขนมว่างประจำทีม 1 ชิ้น รวม 50 แต้ม?");
+  await page.keyboard.press("Escape");
+  await expect(page.getByText("ซื้อ ขนมว่างประจำทีม แล้ว")).toHaveCount(0);
 });

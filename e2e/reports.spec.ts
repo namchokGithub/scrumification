@@ -13,7 +13,8 @@ test("product owner reads yesterday's check-ins and team achievements", async ({
   await page.getByLabel("ตั้งแต่").fill(d.toISOString().slice(0, 10));
   await page.getByLabel("ถึง").fill(d.toISOString().slice(0, 10));
   await page.getByRole("button", { name: "ดูรายงาน" }).click();
-  await expect(page.getByRole("table").getByRole("row")).toHaveCount(16); // header + 15 seeded
+  // Count active rows only: the check-in spec cancels and redoes one of yesterday's seeded check-ins.
+  await expect(page.getByRole("table").getByRole("row").filter({ hasText: "ปกติ" })).toHaveCount(15);
   await page.getByRole("link", { name: "Achievement" }).click();
   await expect(page.getByRole("heading", { name: "รายงาน Achievement" })).toBeVisible();
   await page.getByLabel("ทีม").selectOption({ label: "มกุล 0" });

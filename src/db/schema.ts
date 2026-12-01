@@ -322,13 +322,17 @@ export const itemUseRequests = pgTable(
   ],
 );
 
-export const individualAwards = pgTable("individual_awards", {
-  id: integer().primaryKey().generatedAlwaysAsIdentity(),
-  name: text().notNull(),
-  detail: text(),
-  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
-});
+export const individualAwards = pgTable(
+  "individual_awards",
+  {
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    name: text().notNull(),
+    detail: text(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("individual_awards_name_unique").on(t.name)],
+);
 
 export const userIndividualAwards = pgTable(
   "user_individual_awards",

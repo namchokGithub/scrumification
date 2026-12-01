@@ -31,10 +31,13 @@ export async function toggleCheckIn(
 
   const target = await exec.query.users.findFirst({ where: eq(users.id, parsed.userId) });
   if (!target) throw new DomainError("NOT_FOUND", "ไม่พบผู้ใช้");
-  if (target.role !== "player" || !target.isActive || target.teamId === null) {
+  // A deactivated player's existing check-in may still be cancelled by an admin (to fix mistakes).
+  const usable = (p: { role: string; isActive: boolean; teamId: number | null }) =>
+    p.role === "player" && p.teamId !== null && (p.isActive || (isAdmin(actor) && parsed.intent === "cancel"));
+  if (!usable(target)) {
     throw new DomainError("VALIDATION", "ผู้ใช้นี้เช็กอินไม่ได้");
   }
-  const teamId = target.teamId;
+  const teamId = target.teamId!; // non-null: checked by usable()
 
   if (!canCheckIn(actor, teamId)) {
     throw new DomainError("FORBIDDEN", "คุณไม่มีสิทธิ์เช็กอินให้ผู้เล่นคนนี้");
@@ -98,11 +101,11 @@ export async function toggleCheckIn(
         .select({ teamId: users.teamId, role: users.role, isActive: users.isActive })
         .from(users)
         .where(eq(users.id, parsed.userId));
-      if (!fresh || fresh.role !== "player" || !fresh.isActive || fresh.teamId === null) {
+      if (!fresh || !usable(fresh)) {
         throw new DomainError("VALIDATION", "ผู้ใช้นี้เช็กอินไม่ได้");
       }
       if (fresh.teamId !== teamId) {
-        if (!canCheckIn(actor, fresh.teamId)) {
+        if (!canCheckIn(actor, fresh.teamId!)) {
           throw new DomainError("FORBIDDEN", "คุณไม่มีสิทธิ์เช็กอินให้ผู้เล่นคนนี้");
         }
         throw new DomainError("CONFLICT", "ผู้เล่นย้ายทีมระหว่างทำรายการ กรุณาลองใหม่");

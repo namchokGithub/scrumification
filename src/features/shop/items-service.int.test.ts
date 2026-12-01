@@ -93,3 +93,10 @@ test("editing a special item with a stale stock baseline is refused, so sold uni
   ).resolves.toBeUndefined();
   expect((await db.query.shopItems.findFirst({ where: eq(shopItems.id, id) }))!.stock).toBe(5);
 });
+
+test("list tells which items have purchases", async () => {
+  const { id } = await createShopItem(admin, daily);
+  const list = await listShopItems(admin);
+  expect(list.find((i) => i.name === "บัตรผ่านด่วน")).toMatchObject({ hasPurchases: true });
+  expect(list.find((i) => i.id === id)).toMatchObject({ hasPurchases: false });
+});

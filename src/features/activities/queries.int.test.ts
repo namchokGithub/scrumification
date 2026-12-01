@@ -115,6 +115,8 @@ test("listCheckIns returns only active check-ins of that team and date", async (
   expect(list[0]).toMatchObject({
     activityId: a.id,
     checkedInByName: "ScrumMaster ตัวอย่าง",
+    userActive: true,
   });
+  expect(list[0].userName).toBeTruthy();
   expect(await listCheckIns(t1.id, "2026-11-28")).toHaveLength(1);
 });
