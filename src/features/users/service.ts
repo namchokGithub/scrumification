@@ -96,18 +96,26 @@ export async function updateUser(actor: Actor, id: number, input: unknown): Prom
   await assertTeamExists(data.teamId);
   const passwordHash = data.password ? await hashPassword(data.password) : undefined;
   try {
-    await db
-      .update(users)
-      .set({
-        name: data.name,
-        username: data.username,
-        role: data.role,
-        teamId: data.teamId,
-        position: data.position,
-        ...(passwordHash ? { passwordHash } : {}),
-        updatedAt: sql`now()`,
-      })
-      .where(eq(users.id, id));
+    await db.transaction(async (tx) => {
+      // Lock teams before the user row, the same order as check-ins (teams FOR UPDATE → user FOR SHARE).
+      // Otherwise the team_id foreign-key check (FOR KEY SHARE on the team) can deadlock with them.
+      const teamIds = [...new Set([target.teamId, data.teamId].filter((t): t is number => t !== null))];
+      for (const teamId of teamIds.sort((a, b) => a - b)) {
+        await tx.select({ id: teams.id }).from(teams).where(eq(teams.id, teamId)).for("update");
+      }
+      await tx
+        .update(users)
+        .set({
+          name: data.name,
+          username: data.username,
+          role: data.role,
+          teamId: data.teamId,
+          position: data.position,
+          ...(passwordHash ? { passwordHash } : {}),
+          updatedAt: sql`now()`,
+        })
+        .where(eq(users.id, id));
+    });
   } catch (e) {
     if (pgCode(e) === "23505") throw usernameTaken();
     throw e;

@@ -3,6 +3,7 @@ import { beforeEach, expect, test } from "vitest";
 import { db } from "@/db/client";
 import { achievements, specialAwards, teams, users } from "@/db/schema";
 import { resetDemo } from "@/db/seed";
+import { backendPid, blockedByOrTimeout, gate } from "@/test/race";
 import { assertLedgerConsistent } from "@/features/points/invariant";
 import { listTeams } from "@/features/teams/queries";
 import type { Actor } from "@/lib/permissions";
@@ -89,4 +90,26 @@ test("history shows the amount actually awarded, not the achievement's current p
   expect((await listSpecialAwards(admin)).find((r) => r.id === a.id)).toMatchObject({
     amount: "100.0000",
   });
+});
+
+test("D1: an award waits for an in-flight relink of its achievement, then refuses", async () => {
+  const act = (await db.query.activities.findFirst())!;
+  const locked = gate(), commit = gate();
+  let pid = 0;
+  const relinking = db.transaction(async (tx) => {
+    await tx.select().from(achievements).where(eq(achievements.id, special)).for("update");
+    await tx.update(achievements).set({ kind: "activity", activityId: act.id }).where(eq(achievements.id, special));
+    pid = await backendPid(tx);
+    locked.open();
+    await commit.wait;
+  });
+  await locked.wait;
+  const awarding = awardSpecial(admin, { teamId: team9, achievementId: special });
+  awarding.catch(() => {}); // handled by the expect below
+  await blockedByOrTimeout(pid);
+  commit.open();
+  await relinking;
+  await expect(awarding).rejects.toMatchObject({ code: "CONFLICT" });
+  expect(await db.$count(specialAwards, eq(specialAwards.achievementId, special))).toBe(0);
+  await assertLedgerConsistent(db);
 });

@@ -1,7 +1,9 @@
 import { eq } from "drizzle-orm";
 import { beforeEach, expect, test } from "vitest";
+import { backendPid, blockedByOrTimeout, gate } from "@/test/race";
+import { toggleCheckIn } from "@/features/activities/checkin";
 import { db } from "@/db/client";
-import { achievements, activities, users } from "@/db/schema";
+import { achievements, activities, pointTransactions, users } from "@/db/schema";
 import { resetDemo } from "@/db/seed";
 import type { Actor } from "@/lib/permissions";
 import {
@@ -89,4 +91,47 @@ test("list tells which achievements already have point history", async () => {
   expect(list.find((a) => a.name === "ลงทะเบียนครบ")).toMatchObject({ hasHistory: true });
   expect(list.find((a) => a.name === "ทีมนำเสนอยอดเยี่ยม")).toMatchObject({ hasHistory: true });
   expect(list.find((a) => a.id === id)).toMatchObject({ hasHistory: false });
+});
+
+test("D1: relinking waits for an in-flight check-in, then refuses because points now exist", async () => {
+  const [ach] = await db.insert(achievements).values({ name: "แข่ง", points: 10, kind: "activity", activityId }).returning();
+  const daily = (await db.query.activities.findFirst({ where: eq(activities.id, activityId) }))!;
+  const p = (await db.query.users.findFirst({ where: eq(users.username, "p0-1") }))!;
+  const wrote = gate(), commit = gate();
+  let pid = 0;
+  const checking = db.transaction(async (tx) => {
+    await toggleCheckIn(admin, { activityId, userId: p.id, date: daily.startDate, intent: "check_in" }, { db: tx });
+    pid = await backendPid(tx);
+    wrote.open();
+    await commit.wait;
+  });
+  await wrote.wait;
+  const relinking = updateAchievement(admin, ach.id, { name: "แข่ง", detail: "", points: 10, kind: "special", activityId: "" });
+  relinking.catch(() => {}); // handled by the expect below
+  await blockedByOrTimeout(pid);
+  commit.open();
+  await checking;
+  await expect(relinking).rejects.toMatchObject({ code: "CONFLICT" });
+});
+
+test("D1: a check-in waits for an in-flight relink and skips the unlinked achievement", async () => {
+  const [ach] = await db.insert(achievements).values({ name: "แข่ง", points: 10, kind: "activity", activityId }).returning();
+  const daily = (await db.query.activities.findFirst({ where: eq(activities.id, activityId) }))!;
+  const p = (await db.query.users.findFirst({ where: eq(users.username, "p0-1") }))!;
+  const locked = gate(), commit = gate();
+  let pid = 0;
+  const relinking = db.transaction(async (tx) => {
+    await tx.select().from(achievements).where(eq(achievements.id, ach.id)).for("update");
+    await tx.update(achievements).set({ kind: "special", activityId: null }).where(eq(achievements.id, ach.id));
+    pid = await backendPid(tx);
+    locked.open();
+    await commit.wait;
+  });
+  await locked.wait;
+  const checking = toggleCheckIn(admin, { activityId, userId: p.id, date: daily.startDate, intent: "check_in" });
+  await blockedByOrTimeout(pid);
+  commit.open();
+  await relinking;
+  await checking;
+  expect(await db.$count(pointTransactions, eq(pointTransactions.achievementId, ach.id))).toBe(0);
 });

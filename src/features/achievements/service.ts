@@ -1,5 +1,5 @@
 import { asc, eq, sql } from "drizzle-orm";
-import { db } from "@/db/client";
+import { db, type Db, type Tx } from "@/db/client";
 import { achievements, activities, pointTransactions, specialAwards } from "@/db/schema";
 import { DomainError } from "@/lib/errors";
 import { pgCode } from "@/lib/pg-error";
@@ -30,11 +30,9 @@ async function assertActivityExists(activityId: number | null) {
   if (!row) throw new DomainError("VALIDATION", "ไม่พบกิจกรรมที่เลือก");
 }
 
-async function hasPointHistory(id: number): Promise<boolean> {
-  const [ledger, awards] = await Promise.all([
-    db.$count(pointTransactions, eq(pointTransactions.achievementId, id)),
-    db.$count(specialAwards, eq(specialAwards.achievementId, id)),
-  ]);
+async function hasPointHistory(exec: Db | Tx, id: number): Promise<boolean> {
+  const ledger = await exec.$count(pointTransactions, eq(pointTransactions.achievementId, id));
+  const awards = await exec.$count(specialAwards, eq(specialAwards.achievementId, id));
   return ledger + awards > 0;
 }
 
@@ -71,19 +69,25 @@ export async function createAchievement(actor: Actor, input: unknown): Promise<{
 export async function updateAchievement(actor: Actor, id: number, input: unknown): Promise<void> {
   assertAdmin(actor);
   const data = achievementInputSchema.parse(input);
-  const current = await loadAchievement(id);
-  const relinked = data.kind !== current.kind || data.activityId !== current.activityId;
-  if (relinked && (await hasPointHistory(id))) {
-    throw new DomainError(
-      "CONFLICT",
-      "เปลี่ยนประเภทหรือกิจกรรมของ achievement ที่มีประวัติแต้มแล้วไม่ได้",
-    );
-  }
+  await loadAchievement(id);
   await assertActivityExists(data.activityId);
-  await db
-    .update(achievements)
-    .set({ ...data, updatedAt: sql`now()` })
-    .where(eq(achievements.id, id));
+  await db.transaction(async (tx) => {
+    // Check-ins and special awards hold FOR SHARE on the achievement while posting points, so
+    // this lock waits for them and the history check below sees their rows.
+    const [current] = await tx.select().from(achievements).where(eq(achievements.id, id)).for("update");
+    if (!current) throw new DomainError("NOT_FOUND", "ไม่พบ achievement");
+    const relinked = data.kind !== current.kind || data.activityId !== current.activityId;
+    if (relinked && (await hasPointHistory(tx, id))) {
+      throw new DomainError(
+        "CONFLICT",
+        "เปลี่ยนประเภทหรือกิจกรรมของ achievement ที่มีประวัติแต้มแล้วไม่ได้",
+      );
+    }
+    await tx
+      .update(achievements)
+      .set({ ...data, updatedAt: sql`now()` })
+      .where(eq(achievements.id, id));
+  });
 }
 
 export async function deleteAchievement(actor: Actor, id: number): Promise<void> {

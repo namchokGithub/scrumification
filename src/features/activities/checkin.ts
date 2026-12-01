@@ -97,10 +97,13 @@ export async function toggleCheckIn(
         await tx.select({ id: teams.id }).from(teams).where(eq(teams.id, id)).for("update");
       }
       // Re-check the target under the lock: it may have moved team or been deactivated since the pre-check.
+      // FOR SHARE waits for an in-flight edit of the player and blocks new ones until this commits,
+      // so the player stays active and the team size below can't drop to 0.
       const [fresh] = await tx
         .select({ teamId: users.teamId, role: users.role, isActive: users.isActive })
         .from(users)
-        .where(eq(users.id, parsed.userId));
+        .where(eq(users.id, parsed.userId))
+        .for("share");
       if (!fresh || !usable(fresh)) {
         throw new DomainError("VALIDATION", "ผู้ใช้นี้เช็กอินไม่ได้");
       }
@@ -110,10 +113,13 @@ export async function toggleCheckIn(
         }
         throw new DomainError("CONFLICT", "ผู้เล่นย้ายทีมระหว่างทำรายการ กรุณาลองใหม่");
       }
+      // FOR SHARE: an in-flight edit, deactivation or delete of the activity finishes first (we then
+      // validate its new state), and none can start until this commits.
       const [freshActivity] = await tx
         .select()
         .from(activities)
-        .where(eq(activities.id, parsed.activityId));
+        .where(eq(activities.id, parsed.activityId))
+        .for("share");
       validateActivity(freshActivity);
       const [existing] = await tx
         .select({ id: checkIns.id })
@@ -169,7 +175,9 @@ export async function toggleCheckIn(
         .where(
           and(eq(achievements.kind, "activity"), eq(achievements.activityId, parsed.activityId)),
         )
-        .orderBy(achievements.id);
+        .orderBy(achievements.id)
+        // Waits for an in-flight relink (updateAchievement holds FOR UPDATE) and blocks new ones.
+        .for("share");
       await postLedger(tx, {
         teamId,
         createdBy: actor.id,

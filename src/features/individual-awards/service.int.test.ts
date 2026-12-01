@@ -3,6 +3,8 @@ import { beforeEach, expect, test } from "vitest";
 import { db } from "@/db/client";
 import { users } from "@/db/schema";
 import { resetDemo } from "@/db/seed";
+import { individualAwards } from "@/db/schema";
+import { backendPid, blockedByOrTimeout, gate } from "@/test/race";
 import type { Actor } from "@/lib/permissions";
 import {
   createIndividualAward,
@@ -103,4 +105,23 @@ test("individual award names are unique", async () => {
   });
   const { id } = await createIndividualAward(admin, { name: "อีกอัน", detail: "" });
   await expect(updateIndividualAward(admin, id, { name: "ซ้ำกัน", detail: "" })).rejects.toMatchObject({ code: "CONFLICT" });
+});
+
+test("D4: granting an award that is being deleted says it's gone", async () => {
+  const { id } = await createIndividualAward(admin, input);
+  const locked = gate(), commit = gate();
+  let pid = 0;
+  const deleting = db.transaction(async (tx) => {
+    await tx.delete(individualAwards).where(eq(individualAwards.id, id));
+    pid = await backendPid(tx);
+    locked.open();
+    await commit.wait;
+  });
+  await locked.wait;
+  const granting = grantIndividualAward(admin, { individualAwardId: id, userId: p01 });
+  granting.catch(() => {}); // handled by the expect below
+  await blockedByOrTimeout(pid);
+  commit.open();
+  await deleting;
+  await expect(granting).rejects.toMatchObject({ code: "VALIDATION", message: "ไม่พบรางวัลหรือผู้เล่นที่เลือก อาจถูกลบไปแล้ว" });
 });

@@ -3,6 +3,8 @@ import { beforeEach, expect, test } from "vitest";
 import { db } from "@/db/client";
 import { achievements, checkIns, users } from "@/db/schema";
 import { resetDemo } from "@/db/seed";
+import { backendPid, blockedByOrTimeout, gate } from "@/test/race";
+import { toggleCheckIn } from "./checkin";
 import type { Actor } from "@/lib/permissions";
 import {
   createActivity,
@@ -95,4 +97,23 @@ test("an activity with only a linked achievement explains why it can't be delete
     code: "CONFLICT",
     message: "กิจกรรมนี้มี achievement ผูกอยู่ ลบ achievement ก่อนหรือปิดใช้งานกิจกรรมแทน",
   });
+});
+
+test("narrowing waits for an in-flight check-in, then refuses", async () => {
+  const { id } = await createActivity(admin, input);
+  const wrote = gate(), commit = gate();
+  let pid = 0;
+  const checking = db.transaction(async (tx) => {
+    await toggleCheckIn(admin, { activityId: id, userId: playerId, date: "2026-11-30", intent: "check_in" }, { db: tx });
+    pid = await backendPid(tx);
+    wrote.open();
+    await commit.wait;
+  });
+  await wrote.wait;
+  const narrowing = updateActivity(admin, id, { ...input, endDate: "2026-11-29" });
+  narrowing.catch(() => {}); // handled by the expect below
+  await blockedByOrTimeout(pid);
+  commit.open();
+  await checking;
+  await expect(narrowing).rejects.toMatchObject({ code: "CONFLICT" });
 });

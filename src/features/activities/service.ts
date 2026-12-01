@@ -49,27 +49,31 @@ export async function updateActivity(actor: Actor, id: number, input: unknown): 
   assertAdmin(actor);
   const data = activityInputSchema.parse(input);
   await loadActivity(id);
-  // Don't strand active check-ins outside the dates: they could no longer be corrected.
-  const outside = await db
-    .selectDistinct({ date: checkIns.checkinDate })
-    .from(checkIns)
-    .where(
-      and(
-        eq(checkIns.activityId, id),
-        isNull(checkIns.cancelledAt),
-        or(lt(checkIns.checkinDate, data.startDate), gt(checkIns.checkinDate, data.endDate)),
-      ),
-    )
-    .orderBy(checkIns.checkinDate)
-    .limit(3);
-  if (outside.length > 0) {
-    const dates = outside.map(({ date }) => date.split("-").reverse().join("/")).join(", ");
-    throw new DomainError("CONFLICT", `มีเช็กอินวันที่ ${dates} อยู่นอกช่วงใหม่ ยกเลิกเช็กอินก่อนหรือเลือกช่วงให้ครอบคลุม`);
-  }
-  await db
-    .update(activities)
-    .set({ ...data, updatedAt: sql`now()` })
-    .where(eq(activities.id, id));
+  await db.transaction(async (tx) => {
+    // Check-ins hold FOR SHARE on the activity, so this lock waits for them and the check below sees their rows.
+    await tx.select({ id: activities.id }).from(activities).where(eq(activities.id, id)).for("update");
+    // Don't strand active check-ins outside the dates: they could no longer be corrected.
+    const outside = await tx
+      .selectDistinct({ date: checkIns.checkinDate })
+      .from(checkIns)
+      .where(
+        and(
+          eq(checkIns.activityId, id),
+          isNull(checkIns.cancelledAt),
+          or(lt(checkIns.checkinDate, data.startDate), gt(checkIns.checkinDate, data.endDate)),
+        ),
+      )
+      .orderBy(checkIns.checkinDate)
+      .limit(3);
+    if (outside.length > 0) {
+      const dates = outside.map(({ date }) => date.split("-").reverse().join("/")).join(", ");
+      throw new DomainError("CONFLICT", `มีเช็กอินวันที่ ${dates} อยู่นอกช่วงใหม่ ยกเลิกเช็กอินก่อนหรือเลือกช่วงให้ครอบคลุม`);
+    }
+    await tx
+      .update(activities)
+      .set({ ...data, updatedAt: sql`now()` })
+      .where(eq(activities.id, id));
+  });
 }
 
 export async function setActivityActive(actor: Actor, id: number, isActive: boolean): Promise<void> {

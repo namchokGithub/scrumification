@@ -77,6 +77,11 @@ export async function awardSpecial(
   }
   return exec.transaction(async (tx) => {
     await lockTeam(tx, teamId);
+    // Re-read under FOR SHARE: blocks a concurrent relink of the achievement until this commits.
+    const [fresh] = await tx.select().from(achievements).where(eq(achievements.id, achievementId)).for("share");
+    if (!fresh || fresh.kind !== "special") {
+      throw new DomainError("CONFLICT", "achievement นี้ถูกแก้ไขระหว่างทำรายการ กรุณาลองใหม่");
+    }
     const [award] = await tx
       .insert(specialAwards)
       .values({ teamId, achievementId, awardedBy: actor.id, awardedAt: now })
@@ -87,7 +92,7 @@ export async function awardSpecial(
       rows: [
         {
           kind: "special_award",
-          amount: String(achievement.points),
+          amount: String(fresh.points),
           achievementId,
           specialAwardId: award.id,
         },

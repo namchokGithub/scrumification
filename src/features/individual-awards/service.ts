@@ -105,6 +105,8 @@ export async function grantIndividualAward(
     return { id: row.id };
   } catch (e) {
     if (pgCode(e) === "23505") throw new DomainError("CONFLICT", "ผู้เล่นคนนี้ได้รับรางวัลนี้แล้ว");
+    // The award or player was deleted after the pre-check.
+    if (pgCode(e) === "23503") throw new DomainError("VALIDATION", "ไม่พบรางวัลหรือผู้เล่นที่เลือก อาจถูกลบไปแล้ว");
     throw e;
   }
 }

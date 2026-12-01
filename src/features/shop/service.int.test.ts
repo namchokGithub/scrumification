@@ -7,6 +7,7 @@ import { assertLedgerConsistent } from "@/features/points/invariant";
 import { setShopItemActive } from "./items-service";
 import { listInventory, listItemRequests } from "./queries";
 import { buyItem, decideItemUse, listUnseenDecisions, markDecisionsSeen, requestItemUse } from "./service";
+import { backendPid, blockedByOrTimeout, gate } from "@/test/race";
 import { at, balanceOf, shopFixture } from "./test-setup";
 
 let f: Awaited<ReturnType<typeof shopFixture>>;
@@ -233,4 +234,24 @@ describe("item use requests", () => {
     expect(history.find((r) => r.id === a.id)).toMatchObject({ status: "approved", decidedByName: "ScrumMaster ตัวอย่าง", itemName: "ทดสอบ common" });
     await expect(listItemRequests(f.mentor9)).rejects.toMatchObject({ code: "FORBIDDEN" });
   });
+});
+
+test("D3: buying an item that is being deleted says it's gone", async () => {
+  const now = at("2026-11-29T10:00:00");
+  const locked = gate(), commit = gate();
+  let pid = 0;
+  const deleting = db.transaction(async (tx) => {
+    await tx.delete(shopItems).where(eq(shopItems.id, f.common));
+    pid = await backendPid(tx);
+    locked.open();
+    await commit.wait;
+  });
+  await locked.wait;
+  const buying = buyItem(f.mentor9, { teamId: f.team9, shopItemId: f.common, quantity: 1 }, { now });
+  buying.catch(() => {}); // handled by the expect below
+  await blockedByOrTimeout(pid);
+  commit.open();
+  await deleting;
+  await expect(buying).rejects.toMatchObject({ code: "NOT_FOUND", message: "ไม่พบไอเทม" });
+  await assertLedgerConsistent(db);
 });

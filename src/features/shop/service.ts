@@ -52,6 +52,8 @@ export async function buyItem(
     // Lock order is always team → item (spec 5).
     await lockTeam(tx, teamId);
     const [item] = await tx.select().from(shopItems).where(eq(shopItems.id, shopItemId)).for("update");
+    // Deleted after the pre-check (the delete committed while we waited for the lock).
+    if (!item) throw new DomainError("NOT_FOUND", "ไม่พบไอเทม");
     if (!item.isActive) throw new DomainError("VALIDATION", "ไอเทมนี้ปิดการขายแล้ว");
     const today = bangkokDate(now);
 

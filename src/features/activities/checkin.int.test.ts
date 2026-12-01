@@ -13,6 +13,7 @@ import {
 import { resetDemo } from "@/db/seed";
 import { assertLedgerConsistent } from "@/features/points/invariant";
 import type { Actor } from "@/lib/permissions";
+import { backendPid, blockedByOrTimeout, gate } from "@/test/race";
 import { toggleCheckIn } from "./checkin";
 
 // 10:00 Bangkok = 03:00 UTC
@@ -425,4 +426,23 @@ test("admin can cancel an existing check-in of a deactivated player; nothing els
   ).resolves.toMatchObject({ status: "cancelled" });
   expect(await t0Balance()).toBe(before);
   await assertLedgerConsistent(db);
+});
+
+test("D2: a check-in waits for an in-flight deactivation and then refuses", async () => {
+  const locked = gate(), commit = gate();
+  let pid = 0;
+  const deactivating = db.transaction(async (tx) => {
+    await tx.update(users).set({ isActive: false }).where(eq(users.id, p01));
+    pid = await backendPid(tx);
+    locked.open();
+    await commit.wait;
+  });
+  await locked.wait;
+  const checking = toggleCheckIn(admin, { activityId: actId, userId: p01, date: "2026-11-28", intent: "check_in" });
+  checking.catch(() => {}); // handled by the expect below
+  await blockedByOrTimeout(pid);
+  commit.open();
+  await deactivating;
+  await expect(checking).rejects.toMatchObject({ message: "ผู้ใช้นี้เช็กอินไม่ได้" });
+  expect(await active()).toBe(0);
 });

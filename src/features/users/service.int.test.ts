@@ -3,6 +3,7 @@ import { beforeEach, expect, test } from "vitest";
 import { db } from "@/db/client";
 import { teams, users } from "@/db/schema";
 import { resetDemo } from "@/db/seed";
+import { backendPid, blockedByOrTimeout, gate } from "@/test/race";
 import { verifyCredentials } from "@/features/auth/service";
 import type { Actor } from "@/lib/permissions";
 import { CsvImportError } from "@/lib/errors";
@@ -156,4 +157,31 @@ test("CSV import rejects parse errors and oversized files", async () => {
   await expect(importUsersCsv(admin, "x".repeat(200_001))).rejects.toMatchObject({
     errors: [{ row: 0, message: "ไฟล์ใหญ่เกินไป (สูงสุด 200 KB)" }],
   });
+});
+
+test("moving a player locks teams before the player, like check-ins (no deadlock)", async () => {
+  const team1 = (await db.query.teams.findFirst({ where: eq(teams.displayOrder, 1) }))!.id;
+  const p = (await db.query.users.findFirst({ where: eq(users.id, playerId) }))!;
+  const locked = gate(), next = gate();
+  let pid = 0;
+  // Same order as toggleCheckIn: teams FOR UPDATE, then the player FOR SHARE.
+  const checkingIn = db.transaction(async (tx) => {
+    for (const id of [team0, team1].sort((a, b) => a - b)) {
+      await tx.select({ id: teams.id }).from(teams).where(eq(teams.id, id)).for("update");
+    }
+    pid = await backendPid(tx);
+    locked.open();
+    await next.wait;
+    await tx.select({ id: users.id }).from(users).where(eq(users.id, playerId)).for("share");
+  });
+  await locked.wait;
+  const moving = updateUser(admin, playerId, {
+    name: p.name, username: p.username, password: "", role: "player", teamId: team1, position: p.position ?? "",
+  });
+  moving.catch(() => {}); // handled by the expect below
+  await blockedByOrTimeout(pid);
+  next.open();
+  await expect(checkingIn).resolves.toBeUndefined();
+  await expect(moving).resolves.toBeUndefined();
+  expect((await db.query.users.findFirst({ where: eq(users.id, playerId) }))!.teamId).toBe(team1);
 });
