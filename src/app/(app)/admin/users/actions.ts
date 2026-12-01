@@ -10,6 +10,8 @@ import {
 } from "@/features/users/service";
 import { decodeUtf8, FILE_TOO_LARGE, MAX_IMPORT_BYTES } from "@/features/users/csv";
 import type { ActionResult } from "@/lib/action-result";
+import { DomainError } from "@/lib/errors";
+import { assertAdmin } from "@/lib/permissions";
 import { runAction } from "@/lib/run-action";
 
 const USERS_PATH = "/admin/users";
@@ -73,13 +75,17 @@ export async function importUsersCsvAction(
   _prev: ActionResult<{ created: number }> | null,
   formData: FormData,
 ): Promise<ActionResult<{ created: number }>> {
-  const file = formData.get("file");
-  if (!(file instanceof File) || file.size === 0) return { ok: false, error: "กรุณาเลือกไฟล์ CSV" };
-  if (!/\.csv$/i.test(file.name)) return { ok: false, error: "ไฟล์ต้องเป็นนามสกุล .csv" };
-  if (file.size > MAX_IMPORT_BYTES) return { ok: false, error: FILE_TOO_LARGE };
-  const text = decodeUtf8(await file.arrayBuffer());
-  if (text === null) {
-    return { ok: false, error: "ไฟล์ต้องเข้ารหัส UTF-8 (ใน Excel เลือกบันทึกเป็น \"CSV UTF-8\")" };
-  }
-  return runAction(USERS_PATH, (actor) => importUsersCsv(actor, text));
+  // Check the session and role before looking at the upload.
+  return runAction(USERS_PATH, async (actor) => {
+    assertAdmin(actor);
+    const file = formData.get("file");
+    if (!(file instanceof File) || file.size === 0) throw new DomainError("VALIDATION", "กรุณาเลือกไฟล์ CSV");
+    if (!/\.csv$/i.test(file.name)) throw new DomainError("VALIDATION", "ไฟล์ต้องเป็นนามสกุล .csv");
+    if (file.size > MAX_IMPORT_BYTES) throw new DomainError("VALIDATION", FILE_TOO_LARGE);
+    const text = decodeUtf8(await file.arrayBuffer());
+    if (text === null) {
+      throw new DomainError("VALIDATION", "ไฟล์ต้องเข้ารหัส UTF-8 (ใน Excel เลือกบันทึกเป็น \"CSV UTF-8\")");
+    }
+    return importUsersCsv(actor, text);
+  });
 }

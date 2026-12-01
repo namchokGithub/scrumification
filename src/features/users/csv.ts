@@ -17,9 +17,16 @@ export type ImportCandidate = {
   teamId: number | null;
 };
 type TeamRef = { id: number; name: string; displayOrder: number };
-type Record = { record: string[]; info: { lines: number } };
+type Record = { record: string[]; raw: string; info: { lines: number } };
 
-const fail = (message: string) => ({ ok: false as const, errors: [{ row: 0, message }] });
+const COLUMNS = ["name", "username", "password", "code", "team"];
+const HEADER_MSG = "หัวตารางต้องเรียงเป็น name, username, password, code, team (code กับ team ไม่บังคับ)";
+
+const fail = (message: string, row = 0) => ({ ok: false as const, errors: [{ row, message }] });
+
+/** csv-parse's `info.lines` is the record's last line; count back over the line breaks inside it. */
+const firstLine = (raw: string, lines: number) =>
+  lines - (raw.replace(/^\n+/, "").replace(/\n$/, "").match(/\n/g)?.length ?? 0);
 
 /**
  * Parses an import file (`name, username, password, code, team`; header optional) and validates
@@ -31,19 +38,36 @@ export function parseUserCsv(
 ): { ok: true; rows: ImportCandidate[] } | { ok: false; errors: CsvRowError[] } {
   let records: Record[];
   try {
-    records = parse(text, {
+    // csv-parse counts a CRLF inside quotes as two lines; normalise so row numbers match the file.
+    records = parse(text.replace(/\r\n?/g, "\n"), {
       bom: true,
       relax_column_count: true,
       skip_empty_lines: true,
       // Excel/Sheets export cleared rows as ",,,,"
       skip_records_with_empty_values: true,
+      // Trims unquoted values only: a password with intended spaces must be quoted.
       trim: true,
       info: true,
+      raw: true,
     }) as unknown as Record[];
-  } catch {
-    return fail("อ่านไฟล์ CSV ไม่ได้");
+  } catch (e) {
+    const err = e as { code?: string; lines?: number; raw?: string };
+    if (typeof err.lines !== "number") return fail("อ่านไฟล์ CSV ไม่ได้");
+    if (err.code === "CSV_QUOTE_NOT_CLOSED") {
+      return fail('เครื่องหมายคำพูด (") ไม่ได้ปิด', firstLine(err.raw ?? "", err.lines));
+    }
+    return fail('อ่านแถวนี้ไม่ได้ ตรวจเครื่องหมายคำพูด (")', err.lines);
   }
-  if (records[0]?.record[0]?.toLowerCase() === "name") records = records.slice(1);
+  // Row 1 is a header if it starts with "name" or names 2+ columns; it must then be exactly in order.
+  if (records[0]) {
+    const head = records[0].record.map((v) => v.toLowerCase());
+    while (head.at(-1) === "") head.pop();
+    if (head[0] === "name" || head.filter((v) => COLUMNS.includes(v)).length >= 2) {
+      const inOrder = head.length >= 3 && head.length <= 5 && head.every((v, i) => v === COLUMNS[i]);
+      if (!inOrder) return fail(HEADER_MSG, firstLine(records[0].raw, records[0].info.lines));
+      records = records.slice(1);
+    }
+  }
   if (records.length === 0) return fail("ไม่มีข้อมูลในไฟล์");
   if (records.length > MAX_IMPORT_ROWS) return fail(`นำเข้าได้ครั้งละไม่เกิน ${MAX_IMPORT_ROWS} คน`);
 
@@ -51,8 +75,9 @@ export function parseUserCsv(
   const rows: ImportCandidate[] = [];
   const seen = new Map<string, number>();
 
-  for (const { record, info } of records) {
-    const row = info.lines;
+  for (const r of records) {
+    const { record } = r;
+    const row = firstLine(r.raw, r.info.lines);
     if (record.length < 3 || record.length > 5) {
       errors.push({ row, message: "ต้องมี 3–5 คอลัมน์: name, username, password, code, team" });
       continue;
