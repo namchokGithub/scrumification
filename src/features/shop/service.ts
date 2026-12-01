@@ -166,25 +166,15 @@ export type Decision = {
   decidedAt: Date;
 };
 
+const isTeamMember = (actor: Actor, teamId: number) =>
+  (actor.role === "player" || actor.role === "mentor") && actor.teamId === teamId;
+
 /**
- * Returns the team's decided requests not seen yet and marks them seen. Only the team's own
- * players and mentors consume them; admins and product owners viewing the team get [].
+ * The team's decided requests not seen yet, newest first. Read-only: rendering or prefetching a
+ * page never consumes them. Only the team's own players/mentors get notifications ([] otherwise).
  */
-export async function takeUnseenDecisions(actor: Actor, teamId: number, opts: { now?: Date } = {}): Promise<Decision[]> {
-  const member = (actor.role === "player" || actor.role === "mentor") && actor.teamId === teamId;
-  if (!member) return [];
-  const marked = await db
-    .update(itemUseRequests)
-    .set({ seenAt: opts.now ?? new Date() })
-    .where(
-      and(
-        eq(itemUseRequests.teamId, teamId),
-        ne(itemUseRequests.status, "requested"),
-        isNull(itemUseRequests.seenAt),
-      ),
-    )
-    .returning({ id: itemUseRequests.id });
-  if (marked.length === 0) return [];
+export async function listUnseenDecisions(actor: Actor, teamId: number): Promise<Decision[]> {
+  if (!isTeamMember(actor, teamId)) return [];
   const rows = await db
     .select({
       id: itemUseRequests.id,
@@ -195,7 +185,37 @@ export async function takeUnseenDecisions(actor: Actor, teamId: number, opts: { 
     })
     .from(itemUseRequests)
     .innerJoin(shopItems, eq(shopItems.id, itemUseRequests.shopItemId))
-    .where(inArray(itemUseRequests.id, marked.map((m) => m.id)))
+    .where(
+      and(
+        eq(itemUseRequests.teamId, teamId),
+        ne(itemUseRequests.status, "requested"),
+        isNull(itemUseRequests.seenAt),
+      ),
+    )
     .orderBy(desc(itemUseRequests.decidedAt), desc(itemUseRequests.id));
   return rows.map((r) => ({ ...r, status: r.status as Decision["status"], decidedAt: r.decidedAt! }));
+}
+
+const idsSchema = z.array(z.number().int().positive()).max(100);
+
+/** Marks the given decisions seen, after the browser actually showed them. Non-members: no-op. */
+export async function markDecisionsSeen(
+  actor: Actor,
+  teamId: number,
+  ids: unknown,
+  opts: { now?: Date } = {},
+): Promise<void> {
+  const parsed = idsSchema.parse(ids);
+  if (!isTeamMember(actor, teamId) || parsed.length === 0) return;
+  await db
+    .update(itemUseRequests)
+    .set({ seenAt: opts.now ?? new Date() })
+    .where(
+      and(
+        inArray(itemUseRequests.id, parsed),
+        eq(itemUseRequests.teamId, teamId),
+        ne(itemUseRequests.status, "requested"),
+        isNull(itemUseRequests.seenAt),
+      ),
+    );
 }

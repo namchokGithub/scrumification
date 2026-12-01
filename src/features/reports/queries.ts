@@ -9,6 +9,7 @@ import { DomainError } from "@/lib/errors";
 import { canViewReports, type Actor } from "@/lib/permissions";
 
 const MAX_DAYS = 62;
+const teamIdSchema = z.coerce.number().int().positive().max(2147483647).nullish();
 const dayNumber = (d: string) => Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)) / 86_400_000;
 const date = z.string({ error: "วันที่ไม่ถูกต้อง" }).refine(isRealDate, "วันที่ไม่ถูกต้อง");
 
@@ -16,7 +17,7 @@ export const activityReportInput = z
   .object({
     from: date,
     to: date,
-    teamId: z.coerce.number().int().positive().nullish(),
+    teamId: teamIdSchema,
   })
   .superRefine((v, ctx) => {
     if (!isRealDate(v.from) || !isRealDate(v.to)) return;
@@ -94,8 +95,9 @@ export type AchievementReportRow = {
 };
 
 /** Every team × achievement with counted check-ins/awards and points earned (from the ledger). */
-export async function achievementReport(actor: Actor, teamId?: number | null): Promise<AchievementReportRow[]> {
+export async function achievementReport(actor: Actor, teamIdInput?: number | null): Promise<AchievementReportRow[]> {
   assertCanView(actor);
+  const teamId = teamIdSchema.parse(teamIdInput);
   const teamRows = await db
     .select({ id: teams.id, name: teams.name })
     .from(teams)

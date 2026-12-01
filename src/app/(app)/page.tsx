@@ -12,7 +12,7 @@ import { listActivitiesOn } from "@/features/activities/queries";
 import { getTeamRank } from "@/features/leaderboard/queries";
 import { getTeamPoints, listTeamAchievements } from "@/features/points/queries";
 import { getLeaderboardVisible } from "@/features/settings/service";
-import { takeUnseenDecisions, type Decision } from "@/features/shop/service";
+import { listUnseenDecisions } from "@/features/shop/service";
 import { listTeams, type Team } from "@/features/teams/queries";
 import { TeamSwitcher } from "@/components/team-switcher";
 import { canViewLeaderboard, canViewTeamPrivate, isAdmin } from "@/lib/permissions";
@@ -20,24 +20,8 @@ import { formatPoints } from "@/lib/points";
 import { ROLE_LABELS } from "@/lib/role-labels";
 import { requireUser } from "@/lib/session";
 import { pickViewTeam } from "@/lib/team-picker";
+import { Notifications } from "./_home/notifications";
 import { bangkokDate } from "@/lib/time";
-
-function Notifications({ decisions }: { decisions: Decision[] }) {
-  return (
-    <section aria-label="การแจ้งเตือน" className="flex flex-col gap-1 rounded-md border border-primary/40 bg-primary/5 p-3">
-      <h2 className="font-semibold">การแจ้งเตือน</h2>
-      <ul className="flex flex-col gap-1 text-sm">
-        {decisions.map((d) => (
-          <li key={d.id}>
-            {d.status === "approved"
-              ? `${d.itemName} ได้รับการอนุมัติแล้ว`
-              : `${d.itemName} ถูกปฏิเสธ${d.rejectReason ? `: ${d.rejectReason}` : ""}`}
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}
 
 async function TeamPoints({ team, showRank }: { team: Team; showRank: boolean }) {
   const [points, achievements, rank] = await Promise.all([
@@ -107,8 +91,8 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
   if (team && !canViewTeamPrivate(user, team.id)) notFound();
   const canSwitch = isAdmin(user) || user.role === "product_owner";
   const showRank = canViewLeaderboard(user, await getLeaderboardVisible());
-  // Marks them seen; only the team's own players/mentors consume notifications.
-  const decisions = team ? await takeUnseenDecisions(user, team.id) : [];
+  // Read-only here; the browser marks them seen after showing them.
+  const decisions = team ? await listUnseenDecisions(user, team.id) : [];
 
   return (
     <div className="flex flex-col gap-6">
@@ -117,7 +101,7 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
         <p>บทบาท: {ROLE_LABELS[user.role]}</p>
       </div>
       {canSwitch && team && <TeamSwitcher teams={teams} current={team} basePath="/" />}
-      {decisions.length > 0 && <Notifications decisions={decisions} />}
+      {team && decisions.length > 0 && <Notifications teamId={team.id} decisions={decisions} />}
       {team ? (
         <TeamPoints team={team} showRank={showRank} />
       ) : (

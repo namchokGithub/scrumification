@@ -55,7 +55,9 @@ test("approval shows once on the team's Home", async ({ page, browser }) => {
 
   const mentor = await browser.newPage();
   await login(mentor, "demo-mentor");
-  await expect(mentor.getByRole("region", { name: "การแจ้งเตือน" })).toContainText("บัตรผ่านด่วน ได้รับการอนุมัติแล้ว");
+  const notice = mentor.getByRole("region", { name: "การแจ้งเตือน" });
+  await expect(notice).toContainText("บัตรผ่านด่วน ได้รับการอนุมัติแล้ว");
+  await expect(notice).toHaveAttribute("data-seen", "true"); // marked only after it was shown
   await mentor.reload();
   await expect(mentor.getByRole("region", { name: "การแจ้งเตือน" })).toHaveCount(0);
 });

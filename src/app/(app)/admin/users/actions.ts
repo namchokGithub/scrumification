@@ -8,7 +8,7 @@ import {
   setUserActive,
   updateUser,
 } from "@/features/users/service";
-import { decodeUtf8, MAX_IMPORT_BYTES } from "@/features/users/csv";
+import { decodeUtf8, FILE_TOO_LARGE, MAX_IMPORT_BYTES } from "@/features/users/csv";
 import type { ActionResult } from "@/lib/action-result";
 import { runAction } from "@/lib/run-action";
 
@@ -76,7 +76,7 @@ export async function importUsersCsvAction(
   const file = formData.get("file");
   if (!(file instanceof File) || file.size === 0) return { ok: false, error: "กรุณาเลือกไฟล์ CSV" };
   if (!/\.csv$/i.test(file.name)) return { ok: false, error: "ไฟล์ต้องเป็นนามสกุล .csv" };
-  if (file.size > MAX_IMPORT_BYTES) return { ok: false, error: "ไฟล์ใหญ่เกินไป (สูงสุด 200 KB)" };
+  if (file.size > MAX_IMPORT_BYTES) return { ok: false, error: FILE_TOO_LARGE };
   const text = decodeUtf8(await file.arrayBuffer());
   if (text === null) {
     return { ok: false, error: "ไฟล์ต้องเข้ารหัส UTF-8 (ใน Excel เลือกบันทึกเป็น \"CSV UTF-8\")" };

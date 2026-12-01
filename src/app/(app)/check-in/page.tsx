@@ -13,6 +13,7 @@ import { isRealDate } from "@/features/activities/schema";
 import { getTeamWithMembers, listTeams } from "@/features/teams/queries";
 import { canCheckIn, isAdmin } from "@/lib/permissions";
 import { requireUser } from "@/lib/session";
+import { parseTeamId } from "@/lib/team-picker";
 import { bangkokDate, bangkokTime } from "@/lib/time";
 import { CheckInButton } from "./check-in-button";
 
@@ -27,7 +28,7 @@ export default async function CheckInPage({ searchParams }: PageProps<"/check-in
 
   const teams = await listTeams();
   const teamParam = first(params.team);
-  const requested = teamParam && /^\d+$/.test(teamParam) ? Number(teamParam) : null;
+  const requested = parseTeamId(teamParam);
   const team =
     teams.find((t) => t.id === requested) ??
     teams.find((t) => t.id === user.teamId) ??

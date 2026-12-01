@@ -6,7 +6,7 @@ import { itemUseRequests, purchases, shopItems } from "@/db/schema";
 import { assertLedgerConsistent } from "@/features/points/invariant";
 import { setShopItemActive } from "./items-service";
 import { listInventory, listItemRequests } from "./queries";
-import { buyItem, decideItemUse, requestItemUse, takeUnseenDecisions } from "./service";
+import { buyItem, decideItemUse, listUnseenDecisions, markDecisionsSeen, requestItemUse } from "./service";
 import { at, balanceOf, shopFixture } from "./test-setup";
 
 let f: Awaited<ReturnType<typeof shopFixture>>;
@@ -193,19 +193,35 @@ describe("item use requests", () => {
     await expect(request()).resolves.toBeDefined();
   });
 
-  test("decisions show once to team members, never consumed by admins", async () => {
+  test("reading decisions doesn't consume them; only team members can mark them seen", async () => {
     const a = await request();
     const b = await request();
     await decideItemUse(f.admin, a.id, { decision: "approved" }, { now });
     await decideItemUse(f.admin, b.id, { decision: "rejected", reason: "ไม่ผ่าน" }, { now: at("2026-11-29T10:05:00") });
-    expect(await takeUnseenDecisions(f.admin, f.team9)).toEqual([]);
-    const seen = await takeUnseenDecisions(f.player9, f.team9);
-    expect(seen.map((d) => [d.itemName, d.status, d.rejectReason])).toEqual([
+    expect(await listUnseenDecisions(f.admin, f.team9)).toEqual([]);
+    const shown = await listUnseenDecisions(f.player9, f.team9);
+    expect(shown.map((d) => [d.itemName, d.status, d.rejectReason])).toEqual([
       ["ทดสอบ common", "rejected", "ไม่ผ่าน"],
       ["ทดสอบ common", "approved", null],
     ]);
-    expect(await takeUnseenDecisions(f.mentor9, f.team9)).toEqual([]);
-    expect(await takeUnseenDecisions(f.mentor0, f.team9)).toEqual([]);
+    // Reading again (e.g. a failed render, a prefetch) still returns them.
+    expect(await listUnseenDecisions(f.mentor9, f.team9)).toHaveLength(2);
+    // Admins and other teams' members can't mark them.
+    await markDecisionsSeen(f.admin, f.team9, shown.map((d) => d.id));
+    await markDecisionsSeen(f.mentor0, f.team9, shown.map((d) => d.id));
+    expect(await listUnseenDecisions(f.player9, f.team9)).toHaveLength(2);
+    // A member marks only the ids they were shown.
+    await markDecisionsSeen(f.player9, f.team9, [shown[0].id]);
+    expect((await listUnseenDecisions(f.player9, f.team9)).map((d) => d.id)).toEqual([shown[1].id]);
+  });
+
+  test("pending requests and other teams' ids are never marked seen", async () => {
+    const pending = await request();
+    await markDecisionsSeen(f.player9, f.team9, [pending.id]);
+    await decideItemUse(f.admin, pending.id, { decision: "approved" }, { now });
+    expect(await listUnseenDecisions(f.player9, f.team9)).toHaveLength(1);
+    await markDecisionsSeen(f.mentor0, f.mentor0.teamId!, [pending.id]); // mentor of team 0 passing team 9's id
+    expect(await listUnseenDecisions(f.player9, f.team9)).toHaveLength(1);
   });
 
   test("admin request list splits pending and history; non-admin forbidden", async () => {

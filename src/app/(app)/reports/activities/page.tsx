@@ -9,6 +9,7 @@ import { ACTIVITY_REPORT_LIMIT, activityReport, type ActivityReportRow } from "@
 import { listTeams } from "@/features/teams/queries";
 import { canViewReports } from "@/lib/permissions";
 import { requireUser } from "@/lib/session";
+import { parseTeamId } from "@/lib/team-picker";
 import { formatDate } from "@/lib/shop-labels";
 import { bangkokDate, bangkokTime } from "@/lib/time";
 import { selectClass } from "../../admin/achievements/achievement-form";
@@ -29,7 +30,7 @@ export default async function ActivityReportPage({ searchParams }: PageProps<"/r
   let truncated = false;
   let error: string | null = null;
   try {
-    ({ rows, truncated } = await activityReport(user, { from, to, teamId: /^\d+$/.test(team) ? Number(team) : null }));
+    ({ rows, truncated } = await activityReport(user, { from, to, teamId: parseTeamId(team) }));
   } catch (e) {
     if (!(e instanceof ZodError)) throw e;
     error = e.issues[0]?.message ?? "ข้อมูลไม่ถูกต้อง";

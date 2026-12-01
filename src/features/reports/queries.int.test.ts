@@ -70,3 +70,8 @@ test("activity report tells when rows were cut off", async () => {
   expect(cut.rows).toHaveLength(10);
   expect(cut.truncated).toBe(true);
 });
+
+test("out-of-range team ids are rejected, not sent to Postgres", async () => {
+  await expect(activityReport(admin, { ...range, teamId: 99999999999 })).rejects.toBeInstanceOf(ZodError);
+  await expect(achievementReport(admin, 99999999999)).rejects.toBeInstanceOf(ZodError);
+});

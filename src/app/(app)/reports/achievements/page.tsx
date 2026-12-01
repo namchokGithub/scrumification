@@ -7,6 +7,7 @@ import { listTeams } from "@/features/teams/queries";
 import { canViewReports } from "@/lib/permissions";
 import { formatPoints } from "@/lib/points";
 import { requireUser } from "@/lib/session";
+import { parseTeamId } from "@/lib/team-picker";
 import { selectClass } from "../../admin/achievements/achievement-form";
 
 export default async function AchievementReportPage({ searchParams }: PageProps<"/reports/achievements">) {
@@ -15,7 +16,7 @@ export default async function AchievementReportPage({ searchParams }: PageProps<
   const params = await searchParams;
   const team = (Array.isArray(params.team) ? params.team[0] : params.team) ?? "";
   const teams = await listTeams();
-  const rows = await achievementReport(user, /^\d+$/.test(team) ? Number(team) : null);
+  const rows = await achievementReport(user, parseTeamId(team));
   return (
     <div className="flex flex-col gap-4">
       <h1 className="text-2xl font-semibold">รายงาน Achievement</h1>

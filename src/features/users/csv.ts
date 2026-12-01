@@ -1,8 +1,9 @@
 import { parse } from "csv-parse/sync";
 import { createUserSchema } from "./schema";
 
-export const MAX_IMPORT_ROWS = 200;
-export const MAX_IMPORT_BYTES = 200_000;
+import { MAX_IMPORT_ROWS } from "./csv-limits";
+
+export { FILE_TOO_LARGE, MAX_IMPORT_BYTES, MAX_IMPORT_ROWS } from "./csv-limits";
 
 import type { CsvRowError } from "@/lib/errors";
 

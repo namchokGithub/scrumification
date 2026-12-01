@@ -5,7 +5,7 @@ import { CsvImportError, DomainError } from "@/lib/errors";
 import { pgCode } from "@/lib/pg-error";
 import { hashPassword } from "@/lib/password";
 import { assertAdmin, type Actor } from "@/lib/permissions";
-import { MAX_IMPORT_BYTES, parseUserCsv } from "./csv";
+import { FILE_TOO_LARGE, MAX_IMPORT_BYTES, parseUserCsv } from "./csv";
 import { createUserSchema, updateUserSchema } from "./schema";
 
 export type UserListItem = {
@@ -140,7 +140,7 @@ export async function deleteUser(actor: Actor, id: number): Promise<void> {
 export async function importUsersCsv(actor: Actor, csvText: string): Promise<{ created: number }> {
   assertAdmin(actor);
   if (Buffer.byteLength(csvText, "utf8") > MAX_IMPORT_BYTES) {
-    throw new CsvImportError([{ row: 0, message: "ไฟล์ใหญ่เกินไป (สูงสุด 200 KB)" }]);
+    throw new CsvImportError([{ row: 0, message: FILE_TOO_LARGE }]);
   }
   const allTeams = await db
     .select({ id: teams.id, name: teams.name, displayOrder: teams.displayOrder })

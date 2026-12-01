@@ -25,3 +25,17 @@ test("a CSV with a taken username imports nothing and lists the row", async ({ p
   await page.keyboard.press("Escape");
   await expect(page.getByRole("cell", { name: "csv-e2e-skip" })).toHaveCount(0);
 });
+
+test("an oversized file is refused in the browser before upload", async ({ page }) => {
+  await login(page, "demo-scrummaster");
+  await expect(page).toHaveURL("/");
+  await page.goto("/admin/users");
+  await page.getByRole("button", { name: "นำเข้า CSV" }).click();
+  await page.getByLabel("ไฟล์ CSV").setInputFiles({
+    name: "big.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.alloc(1_200_000, "a"), // over Next's 1 MB action body limit too
+  });
+  await expect(page.getByText("ไฟล์ใหญ่เกินไป (สูงสุด 200 KB)")).toBeVisible();
+  await expect(page.getByRole("button", { name: "นำเข้า", exact: true })).toBeDisabled();
+});

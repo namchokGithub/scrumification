@@ -15,6 +15,10 @@ import { AddUserButton } from "./add-user-button";
 import { ImportCsvButton } from "./import-csv-button";
 import { UserRowActions } from "./user-row-actions";
 
+// Server actions run with this page's limit. CSV import hashes up to 200 passwords (bcrypt cost 10,
+// ~10–20 s), which would time out under a 10 s serverless limit.
+export const maxDuration = 60;
+
 export default async function AdminUsersPage() {
   const admin = await requireAdmin();
   const [users, teams] = await Promise.all([listUsers(admin), listTeams()]);
