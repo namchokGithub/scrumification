@@ -12,6 +12,8 @@ import { requireUser } from "@/lib/session";
 import { saleStatusText } from "@/features/shop/sale-status";
 import { ITEM_TYPE_LABELS, formatDate } from "@/lib/shop-labels";
 import { pickViewTeam } from "@/lib/team-picker";
+import { bangkokDate } from "@/lib/time";
+import { ShopBusyProvider } from "./shop-busy";
 import { BuyForm } from "./buy-form";
 import { UseButton } from "./use-button";
 
@@ -46,9 +48,11 @@ export default async function ShopPage({ searchParams }: PageProps<"/shop">) {
   }
   if (!canViewTeamPrivate(user, team.id)) notFound();
   const canAct = canActOnTeam(user, team.id);
+  const now = new Date();
+  const today = bangkokDate(now);
   const [points, items, inventory] = await Promise.all([
     getTeamPoints(team.id),
-    listShopForTeam(team.id, new Date()),
+    listShopForTeam(team.id, now),
     listInventory(team.id),
   ]);
   const ownedById = new Map(inventory.map((r) => [r.shopItemId, r.owned]));
@@ -56,6 +60,7 @@ export default async function ShopPage({ searchParams }: PageProps<"/shop">) {
   const pendingTotal = inventory.reduce((n, r) => n + r.pending, 0);
 
   return (
+    <ShopBusyProvider>
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-2">
         <h1 className="text-2xl font-semibold">ร้านค้า</h1>
@@ -100,8 +105,8 @@ export default async function ShopPage({ searchParams }: PageProps<"/shop">) {
             </p>
             {conditions(item) && <p className="text-sm text-muted-foreground">{conditions(item)}</p>}
             {canAct && <BuyForm teamId={team.id} item={item} disabled={!item.onSale} />}
-            {saleStatusText(item.status, item) && (
-              <p className="text-sm text-reward">{saleStatusText(item.status, item)}</p>
+            {saleStatusText(item.status, item, today) && (
+              <p className="text-sm text-reward">{saleStatusText(item.status, item, today)}</p>
             )}
           </article>
         ))}
@@ -142,5 +147,6 @@ export default async function ShopPage({ searchParams }: PageProps<"/shop">) {
         )}
       </section>
     </div>
+    </ShopBusyProvider>
   );
 }

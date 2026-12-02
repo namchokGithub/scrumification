@@ -61,8 +61,14 @@ export async function createAchievement(actor: Actor, input: unknown): Promise<{
   assertAdmin(actor);
   const data = achievementInputSchema.parse(input);
   await assertActivityExists(data.activityId);
-  const [row] = await db.insert(achievements).values(data).returning({ id: achievements.id });
-  return { id: row.id };
+  try {
+    const [row] = await db.insert(achievements).values(data).returning({ id: achievements.id });
+    return { id: row.id };
+  } catch (e) {
+    // The activity was deleted between the check above and the insert.
+    if (pgCode(e) === "23503") throw new DomainError("VALIDATION", "ไม่พบกิจกรรมที่เลือก");
+    throw e;
+  }
 }
 
 /** Points changes apply to future ledger rows only; kind/activity are frozen once points exist. */
@@ -72,6 +78,17 @@ export async function updateAchievement(actor: Actor, id: number, input: unknown
   await loadAchievement(id);
   await assertActivityExists(data.activityId);
   await db.transaction(async (tx) => {
+    // Activity before achievement (the app-wide lock order). FOR SHARE waits for an in-flight
+    // delete of the activity and blocks new ones, so the FK below can't fail with a raw 23503.
+    // Checked first, so a missing activity is still reported before the history conflict.
+    if (data.activityId !== null) {
+      const [activity] = await tx
+        .select({ id: activities.id })
+        .from(activities)
+        .where(eq(activities.id, data.activityId))
+        .for("share");
+      if (!activity) throw new DomainError("VALIDATION", "ไม่พบกิจกรรมที่เลือก");
+    }
     // Check-ins and special awards hold FOR SHARE on the achievement while posting points, so
     // this lock waits for them and the history check below sees their rows.
     const [current] = await tx.select().from(achievements).where(eq(achievements.id, id)).for("update");

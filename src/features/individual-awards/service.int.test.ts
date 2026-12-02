@@ -125,3 +125,26 @@ test("D4: granting an award that is being deleted says it's gone", async () => {
   await deleting;
   await expect(granting).rejects.toMatchObject({ code: "VALIDATION", message: "ไม่พบรางวัลหรือผู้เล่นที่เลือก อาจถูกลบไปแล้ว" });
 });
+
+test("D-m2: granting waits for an in-flight deactivation of the player, then refuses", async () => {
+  const { id } = await createIndividualAward(admin, input);
+  const locked = gate(), commit = gate();
+  let pid = 0;
+  const deactivating = db.transaction(async (tx) => {
+    await tx.update(users).set({ isActive: false }).where(eq(users.id, p01));
+    pid = await backendPid(tx);
+    locked.open();
+    await commit.wait;
+  });
+  await locked.wait;
+  const granting = grantIndividualAward(admin, { individualAwardId: id, userId: p01 });
+  granting.catch(() => {}); // handled by the expect below
+  await blockedByOrTimeout(pid);
+  commit.open();
+  await deactivating;
+  await expect(granting).rejects.toMatchObject({
+    code: "VALIDATION",
+    message: "มอบรางวัลรายบุคคลได้เฉพาะผู้เล่นที่ใช้งานอยู่",
+  });
+  expect(await listIndividualGrants().then((g) => g.filter((x) => x.awardName === input.name))).toHaveLength(0);
+});

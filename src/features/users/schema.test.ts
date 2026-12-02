@@ -39,3 +39,14 @@ test("password max 72 UTF-8 bytes (bcrypt limit)", () => {
   expect(updateUserSchema.safeParse({ ...valid, password: thai25 }).success).toBe(false);
   expect(createUserSchema.safeParse({ ...valid, password: "ก".repeat(24) }).success).toBe(true);
 });
+
+test("C-m1: a password of only spaces is refused on create and update", () => {
+  const blank = "         ";
+  for (const schema of [createUserSchema, updateUserSchema]) {
+    const r = schema.safeParse({ ...valid, password: blank });
+    expect(r.success).toBe(false);
+    expect(r.error!.issues.map((i) => i.message)).toContain("รหัสผ่านต้องไม่เป็นช่องว่างล้วน");
+  }
+  // Spaces inside a real password are fine.
+  expect(createUserSchema.safeParse({ ...valid, password: "pass word" }).success).toBe(true);
+});

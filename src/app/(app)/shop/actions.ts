@@ -13,11 +13,14 @@ export async function buyItemAction(
   _prev: ActionResult | null,
   formData: FormData,
 ): Promise<ActionResult> {
-  const quantity = formData.get("quantity") ?? "";
-  const r = await runAction(["/shop", "/"], async (actor) => {
-    await buyItem(actor, { teamId: id.parse(teamId), shopItemId: id.parse(shopItemId), quantity });
+  // BuyForm keeps the typed quantity in its own state, so no values are echoed back.
+  return runAction(["/shop", "/"], async (actor) => {
+    await buyItem(actor, {
+      teamId: id.parse(teamId),
+      shopItemId: id.parse(shopItemId),
+      quantity: formData.get("quantity") ?? "",
+    });
   });
-  return r.ok ? r : { ...r, values: { quantity: String(quantity) } };
 }
 
 export async function requestItemUseAction(teamId: number, shopItemId: number): Promise<ActionResult> {

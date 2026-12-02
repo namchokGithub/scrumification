@@ -2,8 +2,9 @@ import { eq, isNull } from "drizzle-orm";
 import { beforeEach, expect, test } from "vitest";
 import { ZodError } from "zod";
 import { db } from "@/db/client";
-import { checkIns, users } from "@/db/schema";
+import { activities, checkIns, users } from "@/db/schema";
 import { resetDemo } from "@/db/seed";
+import { toggleCheckIn } from "@/features/activities/checkin";
 import { listTeams } from "@/features/teams/queries";
 import type { Actor } from "@/lib/permissions";
 import { achievementReport, activityReport } from "./queries";
@@ -84,4 +85,20 @@ test("check-in report shows and filters by the team at check-in time", async () 
   expect(rows).toHaveLength(3);
   expect(rows.find((r) => r.playerName === p01.name)).toMatchObject({ teamName: "มกุล 0" });
   expect((await activityReport(admin, { ...range, teamId: t5.id })).rows).toHaveLength(0);
+});
+
+test("B-m6: a check-in that earned no points falls back to the player's current team", async () => {
+  const [act] = await db
+    .insert(activities)
+    .values({ name: "ไม่มีแต้ม", startDate: "2026-11-29", endDate: "2026-11-29", startTime: "00:00:00", endTime: "23:59:59" })
+    .returning();
+  const p = (await db.query.users.findFirst({ where: eq(users.username, "p3-1") }))!;
+  await toggleCheckIn(admin, { activityId: act.id, userId: p.id, date: "2026-11-29", intent: "check_in" });
+  const [t3, t4] = [(await listTeams())[3], (await listTeams())[4]];
+  const row = () => activityReport(admin, range).then((r) => r.rows.find((x) => x.activityName === "ไม่มีแต้ม"));
+  expect(await row()).toMatchObject({ teamName: t3.name });
+  expect((await activityReport(admin, { ...range, teamId: t3.id })).rows.some((x) => x.activityName === "ไม่มีแต้ม")).toBe(true);
+  // No ledger row records the team, so after a move the report follows the player.
+  await db.update(users).set({ teamId: t4.id }).where(eq(users.id, p.id));
+  expect(await row()).toMatchObject({ teamName: t4.name });
 });

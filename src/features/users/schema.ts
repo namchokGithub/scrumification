@@ -24,6 +24,8 @@ const baseShape = {
 };
 
 const PASSWORD_MSG = "รหัสผ่านต้องมีอย่างน้อย 8 ตัวอักษร";
+const PASSWORD_BLANK_MSG = "รหัสผ่านต้องไม่เป็นช่องว่างล้วน";
+const notBlank = (p: string) => p.trim().length > 0;
 const PASSWORD_MAX_MSG = "รหัสผ่านยาวเกินไป (สูงสุด 72 ไบต์)";
 // bcrypt only uses the first 72 bytes
 const maxBytes = (p: string) => new TextEncoder().encode(p).length <= 72;
@@ -37,7 +39,7 @@ function checkTeam(v: { role: string; teamId: number | null }, ctx: z.Refinement
 }
 
 export const createUserSchema = z
-  .object({ ...baseShape, password: z.string().min(8, PASSWORD_MSG).refine(maxBytes, PASSWORD_MAX_MSG) })
+  .object({ ...baseShape, password: z.string().min(8, PASSWORD_MSG).refine(notBlank, PASSWORD_BLANK_MSG).refine(maxBytes, PASSWORD_MAX_MSG) })
   .superRefine(checkTeam);
 
 // Empty password = keep the current one.
@@ -48,6 +50,7 @@ export const updateUserSchema = z
       .string()
       .optional()
       .refine((v) => !v || v.length >= 8, PASSWORD_MSG)
+      .refine((v) => !v || notBlank(v), PASSWORD_BLANK_MSG)
       .refine((v) => !v || maxBytes(v), PASSWORD_MAX_MSG)
       .transform((v) => (v ? v : undefined)),
   })

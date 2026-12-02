@@ -13,7 +13,6 @@ type SaleFields = {
 };
 
 const hhmm = (t: string | null) => (t ?? "").slice(0, 5);
-const ddmmyyyy = (d: string | null) => (d ? d.split("-").reverse().join("/") : "…");
 
 /** Why an item can or can't be bought right now (today/time are Bangkok "YYYY-MM-DD" / "HH:MM:SS"). */
 export function saleStatus(item: SaleFields, today: string, time: string, soldToday: number): SaleStatus {
@@ -28,16 +27,21 @@ export function saleStatus(item: SaleFields, today: string, time: string, soldTo
   return "on_sale";
 }
 
-export function saleStatusText(status: SaleStatus, item: SaleFields): string | null {
+/** today: Bangkok "YYYY-MM-DD", to tell the last sale day and which side of the date range we're on. */
+export function saleStatusText(status: SaleStatus, item: SaleFields, today: string): string | null {
+  const lastDay = item.saleEndDate === today;
   switch (status) {
     case "not_yet":
       return `ยังไม่ถึงเวลาขาย (เปิด ${hhmm(item.saleStartTime)})`;
     case "closed_today":
-      return `หมดเวลาขายวันนี้ (เปิดอีกครั้งพรุ่งนี้ ${hhmm(item.saleStartTime)})`;
+      return lastDay
+        ? "หมดเวลาขายวันนี้ (วันนี้เป็นวันสุดท้าย)"
+        : `หมดเวลาขายวันนี้ (เปิดอีกครั้งพรุ่งนี้ ${hhmm(item.saleStartTime)})`;
     case "sold_out_today":
-      return "วันนี้ขายหมดแล้ว";
+      return lastDay ? "วันนี้ขายหมดแล้ว (วันนี้เป็นวันสุดท้าย)" : "วันนี้ขายหมดแล้ว";
     case "out_of_dates":
-      return `ขายเฉพาะ ${ddmmyyyy(item.saleStartDate)} – ${ddmmyyyy(item.saleEndDate)}`;
+      // The date range itself is shown in the item's conditions.
+      return item.saleStartDate && today < item.saleStartDate ? "ยังไม่ถึงช่วงวันที่ขาย" : "หมดช่วงวันที่ขายแล้ว";
     case "sold_out":
       return "สินค้าหมด";
     default:

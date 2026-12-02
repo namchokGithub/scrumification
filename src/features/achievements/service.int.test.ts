@@ -135,3 +135,55 @@ test("D1: a check-in waits for an in-flight relink and skips the unlinked achiev
   await checking;
   expect(await db.$count(pointTransactions, eq(pointTransactions.achievementId, ach.id))).toBe(0);
 });
+
+test("D-m1: relinking to an activity that is being deleted waits, then says the activity is gone", async () => {
+  const { id } = await createAchievement(admin, input());
+  const [doomed] = await db
+    .insert(activities)
+    .values({ name: "กำลังถูกลบ", startDate: "2026-11-27", endDate: "2026-11-30", startTime: "09:00:00", endTime: "11:00:00" })
+    .returning();
+  const locked = gate(), commit = gate();
+  let pid = 0;
+  const deleting = db.transaction(async (tx) => {
+    await tx.delete(activities).where(eq(activities.id, doomed.id));
+    pid = await backendPid(tx);
+    locked.open();
+    await commit.wait;
+  });
+  await locked.wait;
+  const relinking = updateAchievement(admin, id, { ...input(), activityId: doomed.id });
+  relinking.catch(() => {}); // handled by the expect below
+  await blockedByOrTimeout(pid);
+  commit.open();
+  await deleting;
+  await expect(relinking).rejects.toMatchObject({ code: "VALIDATION", message: "ไม่พบกิจกรรมที่เลือก" });
+});
+
+test("D-m1: a missing activity is reported before the point-history conflict", async () => {
+  const used = (await db.query.achievements.findFirst({ where: eq(achievements.name, "ลงทะเบียนครบ") }))!;
+  await expect(
+    updateAchievement(admin, used.id, { name: used.name, detail: "", points: used.points, kind: "activity", activityId: 999999 }),
+  ).rejects.toMatchObject({ code: "VALIDATION", message: "ไม่พบกิจกรรมที่เลือก" });
+});
+
+test("D-m1: creating for an activity deleted meanwhile says the activity is gone, not a raw FK error", async () => {
+  const [doomed] = await db
+    .insert(activities)
+    .values({ name: "กำลังถูกลบ", startDate: "2026-11-27", endDate: "2026-11-30", startTime: "09:00:00", endTime: "11:00:00" })
+    .returning();
+  const locked = gate(), commit = gate();
+  let pid = 0;
+  const deleting = db.transaction(async (tx) => {
+    await tx.delete(activities).where(eq(activities.id, doomed.id));
+    pid = await backendPid(tx);
+    locked.open();
+    await commit.wait;
+  });
+  await locked.wait;
+  const creating = createAchievement(admin, { ...input(), activityId: doomed.id });
+  creating.catch(() => {}); // handled by the expect below
+  await blockedByOrTimeout(pid);
+  commit.open();
+  await deleting;
+  await expect(creating).rejects.toMatchObject({ code: "VALIDATION", message: "ไม่พบกิจกรรมที่เลือก" });
+});

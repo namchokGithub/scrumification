@@ -92,17 +92,25 @@ export async function grantIndividualAward(
   const { individualAwardId, userId } = grantInput.parse(input);
   const award = await exec.query.individualAwards.findFirst({ where: eq(individualAwards.id, individualAwardId) });
   if (!award) throw new DomainError("VALIDATION", "ไม่พบรางวัลที่เลือก");
-  const user = await exec.query.users.findFirst({ where: eq(users.id, userId) });
-  if (!user) throw new DomainError("VALIDATION", "ไม่พบผู้ใช้ที่เลือก");
-  if (user.role !== "player" || !user.isActive) {
-    throw new DomainError("VALIDATION", "มอบรางวัลรายบุคคลได้เฉพาะผู้เล่นที่ใช้งานอยู่");
-  }
   try {
-    const [row] = await exec
-      .insert(userIndividualAwards)
-      .values({ userId, individualAwardId, awardedBy: actor.id, awardedAt: opts.now ?? new Date() })
-      .returning({ id: userIndividualAwards.id });
-    return { id: row.id };
+    return await exec.transaction(async (tx) => {
+      // FOR SHARE waits for an in-flight edit of the player (e.g. deactivation) and blocks new
+      // ones until the grant is written, so only an active player can receive it.
+      const [user] = await tx
+        .select({ role: users.role, isActive: users.isActive })
+        .from(users)
+        .where(eq(users.id, userId))
+        .for("share");
+      if (!user) throw new DomainError("VALIDATION", "ไม่พบผู้ใช้ที่เลือก");
+      if (user.role !== "player" || !user.isActive) {
+        throw new DomainError("VALIDATION", "มอบรางวัลรายบุคคลได้เฉพาะผู้เล่นที่ใช้งานอยู่");
+      }
+      const [row] = await tx
+        .insert(userIndividualAwards)
+        .values({ userId, individualAwardId, awardedBy: actor.id, awardedAt: opts.now ?? new Date() })
+        .returning({ id: userIndividualAwards.id });
+      return { id: row.id };
+    });
   } catch (e) {
     if (pgCode(e) === "23505") throw new DomainError("CONFLICT", "ผู้เล่นคนนี้ได้รับรางวัลนี้แล้ว");
     // The award or player was deleted after the pre-check.

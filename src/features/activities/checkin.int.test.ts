@@ -14,6 +14,7 @@ import { resetDemo } from "@/db/seed";
 import { assertLedgerConsistent } from "@/features/points/invariant";
 import type { Actor } from "@/lib/permissions";
 import { backendPid, blockedByOrTimeout, gate } from "@/test/race";
+import { setUserActive } from "@/features/users/service";
 import { checkInMany, toggleCheckIn } from "./checkin";
 
 // 10:00 Bangkok = 03:00 UTC
@@ -420,11 +421,35 @@ test("admin can cancel an existing check-in of a deactivated player; nothing els
   ).rejects.toMatchObject({ code: "VALIDATION", message: "ผู้ใช้นี้เช็กอินไม่ได้" });
   await expect(
     toggleCheckIn(admin, { activityId: actId, userId: p01, intent: "check_in", date: "2026-11-29" }, { now }),
-  ).rejects.toMatchObject({ code: "VALIDATION" });
+  ).rejects.toMatchObject({ code: "VALIDATION", message: "ผู้ใช้นี้เช็กอินไม่ได้" });
   await expect(
     toggleCheckIn(admin, { activityId: actId, userId: p01, intent: "cancel" }, { now }),
   ).resolves.toMatchObject({ status: "cancelled" });
   expect(await t0Balance()).toBe(before);
+  await assertLedgerConsistent(db);
+});
+
+test("D-m3: a deactivation waits for an in-flight check-in, which keeps its points", async () => {
+  const before = await t0Balance();
+  const locked = gate(), commit = gate();
+  let pid = 0;
+  const checking = db.transaction(async (tx) => {
+    await toggleCheckIn(admin, { activityId: actId, userId: p01, date: "2026-11-28", intent: "check_in" }, { db: tx });
+    pid = await backendPid(tx);
+    locked.open();
+    await commit.wait;
+  });
+  await locked.wait;
+  let deactivated = false;
+  const deactivating = setUserActive(admin, p01, false).then(() => (deactivated = true));
+  await blockedByOrTimeout(pid);
+  expect(deactivated).toBe(false); // held by the check-in's FOR SHARE on the player
+  commit.open();
+  await checking;
+  await deactivating;
+  expect((await db.query.users.findFirst({ where: eq(users.id, p01) }))!.isActive).toBe(false);
+  expect(await active()).toBe(1);
+  expect(Number(await t0Balance()) - Number(before)).toBeCloseTo(26, 4);
   await assertLedgerConsistent(db);
 });
 

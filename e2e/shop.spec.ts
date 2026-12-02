@@ -87,8 +87,9 @@ test("a failed purchase keeps the quantity, and unavailable items say why", asyn
   await expect(page.getByText("แต้มไม่พอ")).toBeVisible();
   await expect(secret.getByLabel("จำนวน")).toHaveValue("2");
   const ticket = page.getByRole("article", { name: "ตั๋วเลื่อนส่งงาน" }); // sells 12:00–13:00 only
-  const hour = Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Bangkok", hour: "2-digit", hourCycle: "h23" }).format(new Date()));
-  if (hour !== 12) {
+  // Bangkok HH:MM:SS; skip the check within a minute of either edge, where the page and this clock may disagree.
+  const time = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Bangkok", timeStyle: "medium", hourCycle: "h23" }).format(new Date());
+  if (time < "11:59:00" || time > "13:01:00") {
     await expect(ticket).toContainText(/ยังไม่ถึงเวลาขาย \(เปิด 12:00\)|หมดเวลาขายวันนี้ \(เปิดอีกครั้งพรุ่งนี้ 12:00\)/);
     await expect(ticket.getByRole("button", { name: "ซื้อ" })).toBeDisabled();
   }

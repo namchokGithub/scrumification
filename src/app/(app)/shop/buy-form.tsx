@@ -14,6 +14,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { buyItemAction } from "./actions";
+import { useShopBusy } from "./shop-busy";
 
 export function BuyForm({
   teamId,
@@ -28,6 +29,13 @@ export function BuyForm({
   // Controlled so a failed purchase keeps what the player typed.
   const [quantity, setQuantity] = useState("1");
   const [confirming, setConfirming] = useState(false);
+  const busy = useShopBusy(pending);
+  // A successful purchase starts the next one from 1 (adjusted during render, not in an effect).
+  const [seenState, setSeenState] = useState(state);
+  if (state !== seenState) {
+    setSeenState(state);
+    if (state?.ok) setQuantity("1");
+  }
   const formRef = useRef<HTMLFormElement>(null);
   // Set only by the dialog's confirm button, so Enter in the quantity field can't skip confirmation.
   const confirmedRef = useRef(false);
@@ -68,11 +76,13 @@ export function BuyForm({
             required
             value={quantity}
             onChange={(e) => setQuantity(e.target.value)}
+            aria-invalid={quantityError ? true : undefined}
+            aria-describedby={quantityError ? `qty-${item.id}-error` : undefined}
           />
         </div>
         <Button
           type="button"
-          disabled={disabled || pending}
+          disabled={disabled || busy}
           onClick={() => {
             if (formRef.current?.reportValidity()) setConfirming(true);
           }}
@@ -80,7 +90,11 @@ export function BuyForm({
           ซื้อ
         </Button>
       </div>
-      {quantityError && <p className="text-sm text-destructive">{quantityError}</p>}
+      {quantityError && (
+        <p id={`qty-${item.id}-error`} className="text-sm text-destructive">
+          {quantityError}
+        </p>
+      )}
       <Dialog open={confirming} onOpenChange={setConfirming}>
         <DialogContent>
           <DialogHeader>
@@ -91,7 +105,7 @@ export function BuyForm({
           </DialogHeader>
           <DialogFooter>
             <Button
-              disabled={pending}
+              disabled={busy}
               onClick={() => {
                 setConfirming(false);
                 confirmedRef.current = true;
