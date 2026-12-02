@@ -41,6 +41,9 @@ test("approval shows once on the team's Home", async ({ page, browser }) => {
   await player.goto("/shop");
   await player.getByRole("article", { name: "บัตรผ่านด่วน" }).getByRole("button", { name: "ซื้อ" }).click();
   await player.getByRole("button", { name: "ยืนยันการซื้อ" }).click();
+  // Wait for the purchase: admin-shop.spec leaves one ticket in stock, so "ขอใช้" is already there
+  // and clicking it while the buy is in flight was lost on CI.
+  await expect(player.getByText("ซื้อ บัตรผ่านด่วน แล้ว")).toBeVisible();
   const row = player.getByRole("region", { name: "คลังของทีม" }).getByRole("row", { name: /บัตรผ่านด่วน/ });
   await row.getByRole("button", { name: "ขอใช้" }).click();
   await expect(player.getByText("ส่งคำขอใช้แล้ว")).toBeVisible();
