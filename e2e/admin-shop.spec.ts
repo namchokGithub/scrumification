@@ -1,10 +1,10 @@
 import { expect, test } from "@playwright/test";
-import { login } from "./helpers";
+import { login, openAdmin } from "./helpers";
 
 test("admin creates a special item", async ({ page }) => {
   await login(page, "demo-scrummaster");
   await expect(page).toHaveURL("/");
-  await page.getByRole("link", { name: "จัดการร้านค้า" }).click();
+  await openAdmin(page, "ไอเทม");
   await page.getByRole("button", { name: "เพิ่มไอเทม" }).click();
   await page.getByLabel("ชื่อไอเทม").fill("ไอเทม E2E");
   await page.getByLabel("ประเภท").selectOption({ label: "พิเศษ" });
@@ -26,7 +26,7 @@ test("bought item cannot be deleted", async ({ page }) => {
 test("admin rejects a request with a reason", async ({ page }) => {
   await login(page, "demo-scrummaster");
   await expect(page).toHaveURL("/");
-  await page.getByRole("link", { name: "คำขอใช้ไอเทม" }).click();
+  await openAdmin(page, "คำขอใช้ไอเทม");
   await page.getByRole("row", { name: /มกุล 2.*คำใบ้พิเศษ/ }).getByRole("button", { name: "ปฏิเสธ" }).click();
   await page.getByLabel("เหตุผล (ไม่บังคับ)").fill("ทดสอบ");
   await page.getByRole("button", { name: "ยืนยันการปฏิเสธ" }).click();

@@ -1,12 +1,12 @@
 import { expect, test } from "@playwright/test";
-import { login } from "./helpers";
+import { login, openAdmin } from "./helpers";
 
 test("scrummaster creates, deactivates and cannot delete a used activity", async ({
   page,
 }) => {
   await login(page, "demo-scrummaster");
   await expect(page).toHaveURL("/");
-  await page.getByRole("link", { name: "จัดการกิจกรรม" }).click();
+  await openAdmin(page, "กิจกรรม");
   await page.getByRole("button", { name: "เพิ่มกิจกรรม" }).click();
   await page.getByLabel("ชื่อกิจกรรม").fill("กิจกรรม E2E");
   await page.getByLabel("วันที่เริ่ม").fill("2026-11-27");
@@ -35,7 +35,7 @@ test("mentor cannot open activity admin", async ({ page }) => {
 test("form keeps typed values after a server validation error", async ({ page }) => {
   await login(page, "demo-scrummaster");
   await expect(page).toHaveURL("/");
-  await page.getByRole("link", { name: "จัดการกิจกรรม" }).click();
+  await openAdmin(page, "กิจกรรม");
   await page.getByRole("button", { name: "เพิ่มกิจกรรม" }).click();
   await page.getByLabel("ชื่อกิจกรรม").fill("กิจกรรมเวลาผิด");
   await page.getByLabel("วันที่เริ่ม").fill("2026-11-27");

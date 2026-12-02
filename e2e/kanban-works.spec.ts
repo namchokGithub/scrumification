@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { login } from "./helpers";
+import { login, openAdmin } from "./helpers";
 
 test("everyone sees the sample Kanban board with no fake controls", async ({ page }) => {
   await login(page, "demo-player");
@@ -15,7 +15,7 @@ test("everyone sees the sample Kanban board with no fake controls", async ({ pag
 test("admin adds, renames and deletes a work; blank names are refused", async ({ page }) => {
   await login(page, "demo-scrummaster");
   await expect(page).toHaveURL("/");
-  await page.getByRole("link", { name: "จัดการงาน" }).click();
+  await openAdmin(page, "งาน");
   await page.getByRole("button", { name: "เพิ่มงาน" }).click();
   await page.getByLabel("ชื่องาน").fill("   ");
   await page.getByRole("button", { name: "บันทึก" }).click();

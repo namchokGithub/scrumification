@@ -27,6 +27,19 @@ Next.js app is scaffolded at the repo root (slice 1: scaffold, database, auth, a
 
 Legacy stack (current code in repo, reference only): PHP 7.4, CodeIgniter 3.1.4, MariaDB 10.4 (`mysqli`), AdminLTE 2.4.18 (Bootstrap 3 + jQuery), Robot Framework + SeleniumLibrary.
 
+## UI/UX Theme — Modern Gaming
+
+- Modern Gaming and Esports-inspired design with a clean, professional dashboard experience.
+- Use System theme Mode as the default, with Light, Dark Mode support.
+- Use Deep Navy backgrounds, Indigo primary colors, Cyan highlights, and Gold for rewards.
+- Apply subtle gradients, glowing accents, rounded cards, and smooth micro-interactions.
+- Each team has its own identity, using its existing animal logo and unique color.
+- Present points as in-game currency, achievements as collectible badges, and the leaderboard as competitive rankings.
+- Use gaming-inspired elements without compromising usability, readability, or accessibility.
+- Keep the interface responsive, consistent, and uncluttered.
+- Avoid excessive neon effects, heavy animations, and unnecessary visual complexity.
+- Preserve existing business logic and prioritize feature parity before major UX enhancements.
+
 ### Dependency Rules
 
 - Verify existing dependencies against project manifests before use.
@@ -133,7 +146,7 @@ scrumification/
         teams/            # Teams list page
         teams/[id]/       # Team page
       api/auth/[...nextauth]/  # Auth.js route handler
-    components/           # app-shell.tsx, team-switcher.tsx, confirm-button.tsx; ui/ holds shadcn/ui components
+    components/           # app-shell.tsx, team-switcher.tsx, confirm-button.tsx; nav/ holds the menus (main, admin, phone sheet); ui/ holds shadcn/ui components
     db/                   # Drizzle client, schema, reset helper; seed/ holds fictional demo data
     features/             # Business logic per feature: achievements, activities (schema, service, checkin, queries), auth, individual-awards, leaderboard, points (ledger, queries), reports, settings, shop (items, purchases, item-use requests), special-awards, teams (queries, service), users (service, queries, schema, CSV import, tests), works
     lib/                  # Shared helpers: permissions, session, password, username, errors, action-result, run-action, pg-error, time (Asia/Bangkok), points (formatPoints), shop-labels, team-picker, role-labels, utils

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { login } from "./helpers";
+import { login, openAdmin } from "./helpers";
 
 test("everyone sees team ranking with ties and individual awards", async ({ page }) => {
   await login(page, "demo-player");
@@ -35,7 +35,7 @@ test("admin hides the leaderboard; players then see it closed and no rank on Hom
 test("admin grants an individual award; duplicate grant is refused", async ({ page }) => {
   await login(page, "demo-scrummaster");
   await expect(page).toHaveURL("/");
-  await page.getByRole("link", { name: "รางวัลรายบุคคล" }).click();
+  await openAdmin(page, "รางวัลรายบุคคล");
   const grant = page.getByRole("region", { name: "มอบรางวัล" });
   await grant.getByLabel("รางวัล").selectOption({ label: "ขวัญใจเพื่อน" });
   await grant.getByLabel("ผู้เล่น").selectOption({ label: "ผู้เล่นตัวอย่าง (มกุล 0)" });
