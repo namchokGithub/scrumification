@@ -4,7 +4,7 @@ Shared instructions for AI coding agents working in this repository. These instr
 
 ## Project Summary
 
-- **Project:** Scrumification (Scrum + Gamification)
+- **Project:** MakulScrum (Scrum + Gamification; formerly Scrumification — the folder, package, and database names still use `scrumification`)
 - **Description:** Web app that gamifies Scrum for a student camp. Players are grouped into teams ("มกุล" 0–9) that earn points from activity check-ins and achievements, spend them in a shop, and compete on a leaderboard. ScrumMaster/Administrator manage the game. The project is being **rewritten from a legacy CodeIgniter 3 app to Next.js fullstack**; the legacy code in `legacy/` is the behavioral reference. v1 goal is feature parity with the legacy app (fixing its known bugs), built as a public portfolio project; better UX/UI comes after parity.
 - **Core Features:** Login and role-based access (teams, team mentors, ProductOwner, ScrumMaster, Administrator); activity check-in within date/time windows; team points from achievements; shop with item types (Common / Daily / Special) and an item-use approval flow; team and individual leaderboard; Kanban board and work assignment; admin management for users (incl. CSV import), groups, roles, activities, achievements, shop, work; activity and achievement reports.
 - **Requirements:** `docs/legacy-context.md` (legacy architecture, roles, game logic, known bugs) and `legacy/database/schema.sql` (legacy schema, no data)

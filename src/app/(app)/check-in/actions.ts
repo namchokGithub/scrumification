@@ -1,7 +1,7 @@
 "use server";
 
 import { z } from "zod";
-import { toggleCheckIn } from "@/features/activities/checkin";
+import { checkInMany, toggleCheckIn } from "@/features/activities/checkin";
 import { isRealDate } from "@/features/activities/schema";
 import type { ActionResult } from "@/lib/action-result";
 import { runAction } from "@/lib/run-action";
@@ -26,5 +26,23 @@ export async function toggleCheckInAction(
     };
     const { status } = await toggleCheckIn(actor, input);
     return { status };
+  });
+}
+
+export async function checkInManyAction(
+  activityId: number,
+  teamId: number,
+  userIds: number[],
+  date: string | null,
+): Promise<ActionResult<{ checkedIn: number; skipped: number }>> {
+  return runAction(["/check-in", "/"], async (actor) => {
+    const d = dateSchema.parse(date);
+    const { checkedIn, skipped } = await checkInMany(actor, {
+      activityId,
+      teamId,
+      userIds,
+      ...(d !== null ? { date: d } : {}),
+    });
+    return { checkedIn, skipped };
   });
 }

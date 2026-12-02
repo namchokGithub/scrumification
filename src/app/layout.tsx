@@ -16,8 +16,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Scrumification",
-  description: "Scrumification",
+  title: "MakulScrum",
+  description: "MakulScrum — เกม Scrum สำหรับค่ายนักศึกษา สะสมแต้ม แลกของ และแข่งบน leaderboard",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

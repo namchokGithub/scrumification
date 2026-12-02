@@ -1,5 +1,5 @@
 import { and, desc, eq, isNull, sql } from "drizzle-orm";
-import { beforeEach, expect, test } from "vitest";
+import { beforeEach, describe, expect, test } from "vitest";
 import { ZodError } from "zod";
 import { db } from "@/db/client";
 import {
@@ -14,7 +14,7 @@ import { resetDemo } from "@/db/seed";
 import { assertLedgerConsistent } from "@/features/points/invariant";
 import type { Actor } from "@/lib/permissions";
 import { backendPid, blockedByOrTimeout, gate } from "@/test/race";
-import { toggleCheckIn } from "./checkin";
+import { checkInMany, toggleCheckIn } from "./checkin";
 
 // 10:00 Bangkok = 03:00 UTC
 const at = (bkk: string) => new Date(`${bkk}+07:00`);
@@ -445,4 +445,108 @@ test("D2: a check-in waits for an in-flight deactivation and then refuses", asyn
   await deactivating;
   await expect(checking).rejects.toMatchObject({ message: "ผู้ใช้นี้เช็กอินไม่ได้" });
   expect(await active()).toBe(0);
+});
+
+describe("checkInMany (F7: whole-team check-in)", () => {
+  const now = at("2026-11-28T10:00:00");
+  const idOf = async (username: string) =>
+    (await db.query.users.findFirst({ where: eq(users.username, username) }))!.id;
+  const team0 = () => mentor0.teamId!;
+
+  test("checks in every listed player in one go, with the same split as one by one", async () => {
+    const before = await t0Balance();
+    const p03 = await idOf("p0-3");
+    await expect(
+      checkInMany(mentor0, { activityId: actId, teamId: team0(), userIds: [p01, p02, p03] }, { now }),
+    ).resolves.toEqual({ checkedIn: 3, skipped: 0, checkinDate: "2026-11-28" });
+    expect(await active()).toBe(3);
+    expect(Number(await t0Balance()) - Number(before)).toBeCloseTo(3 * 26, 4);
+    await assertLedgerConsistent(db);
+  });
+
+  test("players already checked in are skipped, not doubled", async () => {
+    await toggleCheckIn(mentor0, { activityId: actId, userId: p01, intent: "check_in" }, { now });
+    await expect(
+      checkInMany(mentor0, { activityId: actId, teamId: team0(), userIds: [p01, p02] }, { now }),
+    ).resolves.toMatchObject({ checkedIn: 1, skipped: 1 });
+    expect(await active()).toBe(2);
+    await assertLedgerConsistent(db);
+  });
+
+  test("mentor of another team, player and product_owner are forbidden", async () => {
+    for (const actor of [mentor1, playerActor, po]) {
+      await expect(
+        checkInMany(actor, { activityId: actId, teamId: team0(), userIds: [p01] }, { now }),
+      ).rejects.toMatchObject({ code: "FORBIDDEN" });
+    }
+    expect(await active()).toBe(0);
+  });
+
+  test("a player outside the team or inactive fails the whole batch, nothing is written", async () => {
+    const other = await idOf("p1-1");
+    const ledgerRows = () => db.$count(pointTransactions, eq(pointTransactions.kind, "checkin"));
+    const rowsBefore = await ledgerRows();
+    await expect(
+      checkInMany(mentor0, { activityId: actId, teamId: team0(), userIds: [p01, other] }, { now }),
+    ).rejects.toMatchObject({ code: "CONFLICT", message: "รายชื่อผู้เล่นเปลี่ยนไป กรุณาโหลดหน้าใหม่" });
+    await db.update(users).set({ isActive: false }).where(eq(users.id, p02));
+    await expect(
+      checkInMany(mentor0, { activityId: actId, teamId: team0(), userIds: [p01, p02] }, { now }),
+    ).rejects.toMatchObject({ code: "CONFLICT" });
+    await expect(
+      checkInMany(mentor0, { activityId: actId, teamId: team0(), userIds: [p01, mentorUserId] }, { now }),
+    ).rejects.toMatchObject({ code: "CONFLICT" });
+    expect(await active()).toBe(0);
+    expect(await ledgerRows()).toBe(rowsBefore);
+  });
+
+  test("time and date rules match single check-in: mentor outside the window is refused, admin may backdate", async () => {
+    await expect(
+      checkInMany(mentor0, { activityId: actId, teamId: team0(), userIds: [p01] }, { now: at("2026-11-28T12:00:00") }),
+    ).rejects.toMatchObject({ code: "VALIDATION", message: "หมดเวลาเช็กอินแล้ว (09:00–11:00)" });
+    await expect(
+      checkInMany(mentor0, { activityId: actId, teamId: team0(), userIds: [p01], date: "2026-11-27" }, { now }),
+    ).rejects.toMatchObject({ code: "FORBIDDEN" });
+    await expect(
+      checkInMany(admin, { activityId: actId, teamId: team0(), userIds: [p01], date: "2026-11-27" }, { now }),
+    ).resolves.toMatchObject({ checkedIn: 1, checkinDate: "2026-11-27" });
+  });
+
+  test("invalid input is a ZodError: empty list, duplicates, too many", async () => {
+    for (const userIds of [[], [p01, p01], Array.from({ length: 101 }, (_, i) => i + 1)]) {
+      await expect(
+        checkInMany(mentor0, { activityId: actId, teamId: team0(), userIds }, { now }),
+      ).rejects.toBeInstanceOf(ZodError);
+    }
+  });
+
+  test("runs alongside single toggles of the same players without duplicates", async () => {
+    const results = await Promise.allSettled([
+      checkInMany(mentor0, { activityId: actId, teamId: team0(), userIds: [p01, p02] }, { now }),
+      toggleCheckIn(mentor0, { activityId: actId, userId: p01, intent: "check_in" }, { now }),
+      toggleCheckIn(mentor0, { activityId: actId, userId: p02, intent: "check_in" }, { now }),
+    ]);
+    expect(results.every((r) => r.status === "fulfilled")).toBe(true);
+    expect(await active()).toBe(2);
+    await assertLedgerConsistent(db);
+  });
+
+  test("waits for an in-flight deactivation of a listed player, then refuses the batch", async () => {
+    const locked = gate(), commit = gate();
+    let pid = 0;
+    const deactivating = db.transaction(async (tx) => {
+      await tx.update(users).set({ isActive: false }).where(eq(users.id, p02));
+      pid = await backendPid(tx);
+      locked.open();
+      await commit.wait;
+    });
+    await locked.wait;
+    const checking = checkInMany(admin, { activityId: actId, teamId: team0(), userIds: [p01, p02], date: "2026-11-28" });
+    checking.catch(() => {}); // handled by the expect below
+    await blockedByOrTimeout(pid);
+    commit.open();
+    await deactivating;
+    await expect(checking).rejects.toMatchObject({ code: "CONFLICT" });
+    expect(await active()).toBe(0);
+  });
 });

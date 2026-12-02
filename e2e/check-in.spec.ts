@@ -111,3 +111,30 @@ test("each activity shows how many players are checked in and whether it is open
   await row.getByRole("button", { name: "ยกเลิก" }).click();
   await expect(progress).toHaveText(`เช็กอินแล้ว ${done}/${total}`);
 });
+
+test("mentor checks in the whole team after confirming, then cancels one by one", async ({ page }) => {
+  await login(page, "demo-mentor");
+  await expect(page).toHaveURL("/");
+  await page.goto("/check-in");
+  const section = page.getByRole("region", { name: "กิจกรรมกลุ่มสัมพันธ์" });
+  const all = section.getByRole("button", { name: /^เช็กอินทั้งทีม \(\d+\)$/ });
+  const count = Number((await all.textContent())!.match(/\d+/)![0]);
+  await all.click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText(`เช็กอิน ${count} คนที่ยังไม่ได้เช็กอินใน กิจกรรมกลุ่มสัมพันธ์`);
+  await expect(dialog).toContainText("ผู้เล่นตัวอย่าง");
+  try {
+    await dialog.getByRole("button", { name: "ยืนยันเช็กอิน" }).click();
+    await expect(page.getByText(`เช็กอินแล้ว ${count} คน`)).toBeVisible();
+    await expect(section).toContainText(`เช็กอินแล้ว ${count}/${count}`);
+    await expect(all).toBeHidden();
+  } finally {
+    // Undo, so later specs see the seeded balance.
+    const cancel = section.getByRole("button", { name: "ยกเลิก" });
+    while ((await cancel.count()) > 0) {
+      const before = await cancel.count();
+      await cancel.first().click();
+      await expect(cancel).toHaveCount(before - 1);
+    }
+  }
+});

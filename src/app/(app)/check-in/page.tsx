@@ -16,6 +16,7 @@ import { canCheckIn, isAdmin } from "@/lib/permissions";
 import { requireUser } from "@/lib/session";
 import { parseTeamId } from "@/lib/team-picker";
 import { bangkokDate, bangkokTime } from "@/lib/time";
+import { CheckInAllButton } from "./check-in-all-button";
 import { CheckInButton } from "./check-in-button";
 import { orderByWindow } from "@/features/activities/window";
 import { ActivityStatePill } from "@/components/activity-state-pill";
@@ -89,7 +90,8 @@ export default async function CheckInPage({ searchParams }: PageProps<"/check-in
 
   const renderActivity = (a: (typeof ordered)[number]) => {
     const canPress = allowed && (admin || a.state === "open");
-    const done = players.filter((p) => checkIns.some((c) => c.activityId === a.id && c.userId === p.id)).length;
+    const remaining = players.filter((p) => !checkIns.some((c) => c.activityId === a.id && c.userId === p.id));
+    const done = players.length - remaining.length;
     return (
       <section key={a.id} aria-label={a.name} className="flex flex-col gap-2 rounded-xl border bg-card p-3 sm:p-4">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -105,6 +107,15 @@ export default async function CheckInPage({ searchParams }: PageProps<"/check-in
           >
             เช็กอินแล้ว {done}/{players.length}
           </span>
+          {canPress && remaining.length > 0 && (
+            <CheckInAllButton
+              activityId={a.id}
+              activityName={a.name}
+              teamId={team.id}
+              players={remaining.map((p) => ({ id: p.id, name: p.name }))}
+              date={admin ? date : null}
+            />
+          )}
         </div>
         <Table>
           <TableHeader>

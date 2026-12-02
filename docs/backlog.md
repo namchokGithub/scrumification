@@ -5,11 +5,7 @@
 
 ## F. UX/UI (จาก manual test 2026-12-02)
 
-F1 เมนู, F2 หน้าเช็กอิน, F3 ธีม Modern Gaming, F4 ค้นหา/กรองผู้ใช้, F5 Home (achievement แบบ badge, สถานะกิจกรรมวันนี้) และ F6 ร้านค้า (สรุปคลังด้านบน, เลือกรูปไอเทมจากชุดรูปใน `public/images/items/` ลงทะเบียนใน `src/features/shop/images.ts`) แก้แล้ว 2026-12-02 (`src/components/nav/`, `src/app/globals.css`, `team-badge.tsx`, `points.tsx`, `src/app/(app)/admin/users/`, `src/app/(app)/_home/`, `src/app/(app)/shop/`, `src/app/(app)/admin/shop/`)
-
-| #   | เรื่อง                                                                                                                         | แนวทาง                                                                                                                                                         |
-| --- | ------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| F7 | หน้าเช็กอิน: ยังไม่มีปุ่ม "เช็กอินทั้งทีม" (พักไว้จาก F2 เพราะต้องเพิ่ม service แบบหลายคนใน transaction เดียว) | service รับหลาย userId ใน transaction เดียว lock ทีมครั้งเดียว · ปุ่มยืนยันก่อนกด |
+ทำครบแล้ว 2026-12-02: F1 เมนู, F2 หน้าเช็กอิน, F3 ธีม Modern Gaming, F4 ค้นหา/กรองผู้ใช้, F5 Home (achievement แบบ badge, สถานะกิจกรรมวันนี้), F6 ร้านค้า (สรุปคลังด้านบน, เลือกรูปไอเทมจากชุดรูปใน `public/images/items/` ลงทะเบียนใน `src/features/shop/images.ts`), F7 เช็กอินทั้งทีม (`checkInMany` ใน `src/features/activities/checkin.ts`) · เปลี่ยนชื่อแอปเป็น MakulScrum (ชื่อโฟลเดอร์, package และฐานข้อมูลยังเป็น `scrumification`)
 
 ## พักไว้จาก review หมวด B (UX)
 
