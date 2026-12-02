@@ -25,7 +25,11 @@ test("mentor viewing another team has no buttons", async ({ page }) => {
   await login(page, "demo-mentor");
   await expect(page).toHaveURL("/");
   await page.goto("/check-in");
+  // Other teams sit behind "ดูทีมอื่น" for team members.
+  await expect(page.getByRole("link", { name: "มกุล 1" })).toBeHidden();
+  await page.getByText("ดูทีมอื่น").click();
   await page.getByRole("link", { name: "มกุล 1" }).click();
+  await expect(page).toHaveURL(/team=/);
   await expect(page.getByRole("button", { name: "เช็กอิน" })).toHaveCount(0);
 });
 
@@ -89,4 +93,19 @@ test("admin can cancel a deactivated player's check-in from the check-in page", 
       await expect(row.getByRole("button", { name: "ยกเลิก" })).toBeVisible();
     }
   }
+});
+
+test("each activity shows how many players are checked in and whether it is open", async ({ page }) => {
+  await login(page, "demo-mentor");
+  await expect(page).toHaveURL("/");
+  await page.goto("/check-in");
+  const section = page.getByRole("region", { name: "ลงทะเบียนเข้าค่าย" });
+  await expect(section.getByText("เปิดอยู่")).toBeVisible();
+  const progress = section.getByText(/^เช็กอินแล้ว \d+\/\d+$/);
+  const [done, total] = (await progress.textContent())!.match(/(\d+)\/(\d+)/)!.slice(1).map(Number);
+  const row = section.getByRole("row", { name: /ผู้เล่นตัวอย่าง/ });
+  await row.getByRole("button", { name: "เช็กอิน" }).click();
+  await expect(progress).toHaveText(`เช็กอินแล้ว ${done + 1}/${total}`);
+  await row.getByRole("button", { name: "ยกเลิก" }).click();
+  await expect(progress).toHaveText(`เช็กอินแล้ว ${done}/${total}`);
 });
