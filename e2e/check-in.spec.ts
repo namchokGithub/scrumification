@@ -72,8 +72,9 @@ test("admin can cancel a deactivated player's check-in from the check-in page", 
     await page.getByRole("button", { name: "ดู" }).click();
     return page.getByRole("region", { name: "ลงทะเบียนเข้าค่าย" }).getByRole("row", { name: new RegExp(name) });
   };
-  await userRow.getByRole("button", { name: "ปิดใช้งาน" }).click();
-  await expect(userRow.getByRole("button", { name: "เปิดใช้งาน" })).toBeVisible();
+  await userRow.getByRole("button", { name: "จัดการ p2-2" }).click();
+  await page.getByRole("menuitem", { name: "ปิดใช้งาน" }).click();
+  await expect(userRow).toContainText("ปิดใช้งาน");
   try {
     const row = await openYesterday();
     await expect(row).toContainText("ปิดใช้งาน");
@@ -83,9 +84,10 @@ test("admin can cancel a deactivated player's check-in from the check-in page", 
     // Restore seeded state for later specs: reactivate, then check in again for yesterday.
     await page.goto("/admin/users");
     const restore = page.getByRole("row", { name: /p2-2/ });
-    if (await restore.getByRole("button", { name: "เปิดใช้งาน" }).count()) {
-      await restore.getByRole("button", { name: "เปิดใช้งาน" }).click();
-      await expect(restore.getByRole("button", { name: "ปิดใช้งาน" })).toBeVisible();
+    if ((await restore.textContent())!.includes("ปิดใช้งาน")) {
+      await restore.getByRole("button", { name: "จัดการ p2-2" }).click();
+      await page.getByRole("menuitem", { name: "เปิดใช้งาน" }).click();
+      await expect(restore).not.toContainText("ปิดใช้งาน");
     }
     const row = await openYesterday();
     if (await row.getByRole("button", { name: "เช็กอิน" }).count()) {

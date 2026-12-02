@@ -2,7 +2,15 @@
 
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
+import { EllipsisIcon, PencilIcon, Trash2Icon, UserCheckIcon, UserXIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import {
   Dialog,
   DialogContent,
@@ -41,30 +49,40 @@ export function UserRowActions({
   }
 
   return (
-    <div className="flex gap-2">
-      <Button variant="outline" size="sm" onClick={() => setEditOpen(true)}>
-        แก้ไข
-      </Button>
-      {!isSelf && (
-        <>
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={pending}
-            onClick={() =>
-              run(
-                () => setUserActiveAction(user.id, !user.isActive),
-                user.isActive ? "ปิดใช้งานแล้ว" : "เปิดใช้งานแล้ว",
-              )
-            }
-          >
-            {user.isActive ? "ปิดใช้งาน" : "เปิดใช้งาน"}
-          </Button>
-          <Button variant="destructive" size="sm" onClick={() => setDeleteOpen(true)}>
-            ลบ
-          </Button>
-        </>
-      )}
+    <div>
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          render={<Button variant="ghost" size="icon-sm" aria-label={`จัดการ ${user.username}`} disabled={pending} />}
+        >
+          <EllipsisIcon />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-40">
+          <DropdownMenuItem onClick={() => setEditOpen(true)}>
+            <PencilIcon />
+            แก้ไข
+          </DropdownMenuItem>
+          {!isSelf && (
+            <>
+              <DropdownMenuItem
+                onClick={() =>
+                  run(
+                    () => setUserActiveAction(user.id, !user.isActive),
+                    user.isActive ? "ปิดใช้งานแล้ว" : "เปิดใช้งานแล้ว",
+                  )
+                }
+              >
+                {user.isActive ? <UserXIcon /> : <UserCheckIcon />}
+                {user.isActive ? "ปิดใช้งาน" : "เปิดใช้งาน"}
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem variant="destructive" onClick={() => setDeleteOpen(true)}>
+                <Trash2Icon />
+                ลบ
+              </DropdownMenuItem>
+            </>
+          )}
+        </DropdownMenuContent>
+      </DropdownMenu>
       <Dialog open={editOpen} onOpenChange={setEditOpen}>
         <DialogContent>
           <DialogHeader>
