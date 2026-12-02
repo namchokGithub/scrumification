@@ -45,6 +45,7 @@ Legacy stack (current code in repo, reference only): PHP 7.4, CodeIgniter 3.1.4,
   - Team 7: gold
   - Team 8: violet
   - Team 9: turquoise
+- Staff accounts (ScrumMaster, Administrator) use a blue primary with red as the second brand color across the app, plus a "ทีมงาน" badge (`data-theme-staff` in `app-shell.tsx`, tokens in `globals.css`).
 - Present points as in-game currency, achievements as collectible badges, and the leaderboard as competitive rankings.
 - Use gaming-inspired elements without compromising usability, readability, or accessibility.
 - Keep the interface responsive, consistent, and uncluttered.

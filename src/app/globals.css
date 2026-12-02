@@ -40,6 +40,8 @@
   --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
   --color-highlight: var(--highlight);
+  --color-staff-blue: var(--staff-blue);
+  --color-staff-red: var(--staff-red);
   --color-reward: var(--reward);
   --color-reward-soft: var(--reward-soft);
   --radius-sm: calc(var(--radius) * 0.6);
@@ -74,6 +76,8 @@
   --highlight: oklch(0.6 0.11 222);
   --reward: oklch(0.555 0.146 49);
   --reward-soft: oklch(0.96 0.05 85);
+  --staff-blue: oklch(0.55 0.21 262);
+  --staff-red: oklch(0.58 0.22 25);
   --chart-1: oklch(0.51 0.23 277);
   --chart-2: oklch(0.6 0.11 222);
   --chart-3: oklch(0.75 0.16 75);
@@ -113,6 +117,8 @@
   --highlight: oklch(0.82 0.13 210);
   --reward: oklch(0.84 0.16 84);
   --reward-soft: oklch(0.84 0.16 84 / 12%);
+  --staff-blue: oklch(0.71 0.15 255);
+  --staff-red: oklch(0.7 0.19 22);
   --chart-1: oklch(0.68 0.16 277);
   --chart-2: oklch(0.82 0.13 210);
   --chart-3: oklch(0.84 0.16 84);
@@ -126,6 +132,30 @@
   --sidebar-accent-foreground: oklch(0.95 0.01 265);
   --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: oklch(0.8 0.13 210);
+}
+
+/* Staff theme (ScrumMaster / Administrator): blue primary with red as the second brand color.
+   Set on <html> through :has() so portaled menus, sheets and toasts follow it too. */
+html:has([data-theme-staff]) {
+  --primary: var(--staff-blue);
+  --primary-foreground: oklch(0.99 0 0);
+  --ring: var(--staff-blue);
+  --accent: oklch(0.95 0.025 262);
+  --accent-foreground: oklch(0.3 0.1 262);
+  --sidebar-primary: var(--staff-blue);
+  --sidebar-ring: var(--staff-blue);
+  --chart-1: var(--staff-blue);
+  --chart-2: var(--staff-red);
+}
+html.dark:has([data-theme-staff]) {
+  --primary-foreground: oklch(0.16 0.035 268);
+  --accent: oklch(0.29 0.06 262);
+  --accent-foreground: oklch(0.95 0.01 265);
+}
+html:has([data-theme-staff]) body {
+  background-image:
+    radial-gradient(ellipse 60% 35% at 15% -10%, color-mix(in oklch, var(--staff-blue) 14%, transparent), transparent),
+    radial-gradient(ellipse 60% 35% at 85% -10%, color-mix(in oklch, var(--staff-red) 10%, transparent), transparent);
 }
 
 @layer base {

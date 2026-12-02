@@ -24,3 +24,19 @@ test("team badges and colors identify teams on the leaderboard", async ({ page }
   const row = page.getByRole("region", { name: "อันดับทีม" }).getByRole("row", { name: /มกุล 0/ });
   await expect(row.locator('img[src*="makul-0"]')).toBeVisible();
 });
+
+test("admins get the blue-red staff theme and a staff badge; players keep indigo", async ({ page, browser }) => {
+  const primary = (p: import("@playwright/test").Page) =>
+    p.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--primary").trim());
+  await login(page, "demo-scrummaster");
+  await expect(page).toHaveURL("/");
+  await expect(page.getByRole("banner").getByText("ทีมงาน", { exact: true })).toBeVisible();
+  const staff = await primary(page);
+
+  const player = await browser.newPage();
+  await login(player, "demo-player");
+  await expect(player).toHaveURL("/");
+  await expect(player.getByRole("banner").getByText("ทีมงาน", { exact: true })).toHaveCount(0);
+  expect(await primary(player)).not.toBe(staff);
+  await player.close();
+});
