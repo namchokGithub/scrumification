@@ -34,6 +34,17 @@ Legacy stack (current code in repo, reference only): PHP 7.4, CodeIgniter 3.1.4,
 - Use Deep Navy backgrounds, Indigo primary colors, Cyan highlights, and Gold for rewards.
 - Apply subtle gradients, glowing accents, rounded cards, and smooth micro-interactions.
 - Each team has its own identity, using its existing animal logo and unique color.
+- Use `src/assets/images/MakulScrum-{0-9}.png` as the color reference for each team:
+  - Team 0: cyan
+  - Team 1: orange
+  - Team 2: pink
+  - Team 3: green
+  - Team 4: purple
+  - Team 5: blue
+  - Team 6: red
+  - Team 7: gold
+  - Team 8: violet
+  - Team 9: turquoise
 - Present points as in-game currency, achievements as collectible badges, and the leaderboard as competitive rankings.
 - Use gaming-inspired elements without compromising usability, readability, or accessibility.
 - Keep the interface responsive, consistent, and uncluttered.
