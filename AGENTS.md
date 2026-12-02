@@ -157,7 +157,8 @@ scrumification/
         teams/            # Teams list page
         teams/[id]/       # Team page
       api/auth/[...nextauth]/  # Auth.js route handler
-    components/           # app-shell.tsx, team-switcher.tsx, confirm-button.tsx; nav/ holds the menus (main, admin, phone sheet); ui/ holds shadcn/ui components
+    assets/images/        # Brand logo and team badge artwork (design source; badges are copied to public/images/teams/makul-{n}.png)
+    components/           # app-shell.tsx, team-switcher.tsx, confirm-button.tsx, theme-provider/theme-toggle (next-themes), team-badge.tsx, points.tsx (points as currency); nav/ holds the menus (main, admin, phone sheet); ui/ holds shadcn/ui components
     db/                   # Drizzle client, schema, reset helper; seed/ holds fictional demo data
     features/             # Business logic per feature: achievements, activities (schema, service, checkin, queries), auth, individual-awards, leaderboard, points (ledger, queries), reports, settings, shop (items, purchases, item-use requests), special-awards, teams (queries, service), users (service, queries, schema, CSV import, tests), works
     lib/                  # Shared helpers: permissions, session, password, username, errors, action-result, run-action, pg-error, time (Asia/Bangkok), points (formatPoints), shop-labels, team-picker, role-labels, utils

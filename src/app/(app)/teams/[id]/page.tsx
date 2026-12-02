@@ -1,5 +1,5 @@
-import Image from "next/image";
 import { notFound } from "next/navigation";
+import { TeamBadge } from "@/components/team-badge";
 import { requireUser } from "@/lib/session";
 import { getTeamWithMembers, type Member } from "@/features/teams/queries";
 
@@ -40,13 +40,7 @@ export default async function TeamPage({ params }: PageProps<"/teams/[id]">) {
     <div className="flex flex-col gap-6">
       <div className="h-2 rounded-full" style={{ backgroundColor: team.color }} />
       <div className="flex items-center gap-4">
-        <Image
-          src={team.imagePath}
-          alt=""
-          width={64}
-          height={64}
-          className="size-16 rounded-lg object-contain"
-        />
+        <TeamBadge team={team} size={72} />
         <h1 className="text-2xl font-semibold">{team.name}</h1>
       </div>
       <MemberList title="พี่เลี้ยง" members={mentors} />

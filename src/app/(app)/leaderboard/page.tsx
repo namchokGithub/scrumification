@@ -3,9 +3,19 @@ import { listIndividualGrants } from "@/features/individual-awards/service";
 import { listTeamRanking } from "@/features/leaderboard/queries";
 import { getLeaderboardVisible } from "@/features/settings/service";
 import { canViewLeaderboard, isAdmin } from "@/lib/permissions";
-import { formatPoints } from "@/lib/points";
+import { Points } from "@/components/points";
+import { TeamBadge } from "@/components/team-badge";
 import { requireUser } from "@/lib/session";
 import { VisibilityToggle } from "./visibility-toggle";
+
+// Gold, silver and bronze for the top three; ties share a medal.
+const MEDALS: Record<number, string> = {
+  1: "bg-reward text-background shadow-[0_0_12px] shadow-reward/40",
+  2: "bg-slate-300 text-slate-900",
+  3: "bg-amber-700 text-amber-50",
+};
+const rankClass = (rank: number) =>
+  `inline-flex size-8 items-center justify-center rounded-full text-sm font-semibold ${MEDALS[rank] ?? "text-muted-foreground"}`;
 
 export default async function LeaderboardPage() {
   const user = await requireUser();
@@ -37,16 +47,18 @@ export default async function LeaderboardPage() {
           <TableBody>
             {ranking.map((t) => (
               <TableRow key={t.teamId}>
-                <TableCell className="font-semibold">{t.rank}</TableCell>
                 <TableCell>
-                  <div className="flex items-center gap-2">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={t.imagePath} alt="" className="size-8 object-contain" />
-                    <span aria-hidden className="size-3 rounded-full" style={{ backgroundColor: t.color }} />
+                  <span className={rankClass(t.rank)}>{t.rank}</span>
+                </TableCell>
+                <TableCell>
+                  <div className="flex items-center gap-3 font-medium">
+                    <TeamBadge team={t} size={36} />
                     {t.name}
                   </div>
                 </TableCell>
-                <TableCell>{formatPoints(t.earned)}</TableCell>
+                <TableCell className="font-semibold">
+                  <Points value={t.earned} />
+                </TableCell>
               </TableRow>
             ))}
           </TableBody>

@@ -1,7 +1,10 @@
+import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { logoutAction } from "@/app/(auth)/login/actions";
 import { Button } from "@/components/ui/button";
+import { ThemeToggle } from "@/components/theme-toggle";
+import logo from "@/assets/images/MakulScrumLogo.png";
 import type { CurrentUser } from "@/features/auth/service";
 import { isAdmin } from "@/lib/permissions";
 import { ADMIN_MENU, mainMenu } from "./nav/menu";
@@ -25,17 +28,20 @@ export function AppShell({ user, children }: { user: CurrentUser; children: Reac
   const items = mainMenu(user);
   return (
     <div className="flex min-h-full flex-1 flex-col">
-      <header className="border-b">
+      <header className="sticky top-0 z-40 border-b bg-background/80 backdrop-blur">
         <div className="mx-auto flex max-w-6xl items-center gap-2 px-4 py-2">
           <MobileNav items={items} adminGroups={isAdmin(user) ? ADMIN_MENU : []} footer={<Account user={user} />} />
-          <Link href="/" className="mr-2 font-semibold">
-            Scrumification
+          <Link href="/" className="mr-2 shrink-0" aria-label="MakulScrum หน้าหลัก">
+            <Image src={logo} alt="" height={36} className="h-9 w-auto" priority />
           </Link>
           <nav aria-label="เมนูหลัก" className="hidden flex-1 lg:block">
             <NavLinks items={items} className="flex items-center gap-0.5" />
           </nav>
-          <div className="ml-auto hidden lg:block">
-            <Account user={user} />
+          <div className="ml-auto flex items-center gap-2">
+            <ThemeToggle />
+            <div className="hidden lg:block">
+              <Account user={user} />
+            </div>
           </div>
         </div>
       </header>

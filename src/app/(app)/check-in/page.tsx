@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { TeamDot } from "@/components/team-badge";
 import { Button } from "@/components/ui/button";
 import {
   Table,
@@ -68,8 +69,9 @@ export default async function CheckInPage({ searchParams }: PageProps<"/check-in
             key={t.id}
             href={`/check-in?team=${t.id}${dateQuery}`}
             aria-current={t.id === team.id ? "page" : undefined}
-            className="rounded-md border px-3 py-1 hover:bg-muted aria-[current=page]:bg-primary aria-[current=page]:text-primary-foreground"
+            className="inline-flex items-center gap-2 rounded-full border px-3 py-1 transition-colors hover:bg-muted aria-[current=page]:border-primary aria-[current=page]:bg-primary aria-[current=page]:text-primary-foreground"
           >
+            <TeamDot color={t.color} />
             {t.name}
           </Link>
         ))}

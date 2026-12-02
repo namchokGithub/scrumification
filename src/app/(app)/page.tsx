@@ -15,6 +15,8 @@ import { getLeaderboardVisible } from "@/features/settings/service";
 import { listUnseenDecisions } from "@/features/shop/service";
 import { listTeams, type Team } from "@/features/teams/queries";
 import { TeamSwitcher } from "@/components/team-switcher";
+import { Points } from "@/components/points";
+import { TeamBadge } from "@/components/team-badge";
 import { canViewLeaderboard, canViewTeamPrivate, isAdmin } from "@/lib/permissions";
 import { formatPoints } from "@/lib/points";
 import { ROLE_LABELS } from "@/lib/role-labels";
@@ -31,25 +33,29 @@ async function TeamPoints({ team, showRank }: { team: Team; showRank: boolean })
   ]);
   return (
     <section className="flex flex-col gap-3">
-      <h2 className="text-lg font-semibold">แต้มของทีม {team.name}</h2>
-      <dl className="grid grid-cols-2 gap-4 sm:max-w-xl sm:grid-cols-3">
-        <div className="rounded-md border p-3">
+      <h2 className="flex items-center gap-3 text-lg font-semibold">
+        <TeamBadge team={team} size={40} />
+        แต้มของทีม {team.name}
+      </h2>
+      <dl className="grid grid-cols-2 gap-3 sm:max-w-2xl sm:grid-cols-3">
+        <div className="rounded-xl border border-reward/30 bg-reward-soft p-4">
           <dt className="text-sm text-muted-foreground">ยอดคงเหลือ</dt>
-          <dd aria-label="ยอดคงเหลือ" className="text-2xl font-semibold">
-            {formatPoints(points.balance)}
+          <dd aria-label="ยอดคงเหลือ" className="text-3xl font-semibold">
+            <Points value={points.balance} />
           </dd>
         </div>
-        <div className="rounded-md border p-3">
+        <div className="rounded-xl border bg-card p-4">
           <dt className="text-sm text-muted-foreground">แต้มสะสม</dt>
-          <dd aria-label="แต้มสะสม" className="text-2xl font-semibold">
-            {formatPoints(points.earned)}
+          <dd aria-label="แต้มสะสม" className="text-3xl font-semibold">
+            <Points value={points.earned} />
           </dd>
         </div>
         {rank && (
-          <div className="rounded-md border p-3">
+          <div className="rounded-xl border bg-card p-4">
             <dt className="text-sm text-muted-foreground">อันดับ</dt>
-            <dd aria-label="อันดับ" className="text-2xl font-semibold">
-              {rank.rank}/{rank.total}
+            <dd aria-label="อันดับ" className="text-3xl font-semibold">
+              <span className="text-primary">{rank.rank}</span>
+              <span className="text-lg text-muted-foreground">/{rank.total}</span>
             </dd>
           </div>
         )}

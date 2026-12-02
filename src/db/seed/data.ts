@@ -2,10 +2,7 @@ import type { Role } from "@/db/schema";
 
 export const DEMO_PASSWORD = "demo1234";
 
-export const TEAM_COLORS = [
-  "#e11d48", "#ea580c", "#ca8a04", "#16a34a", "#0d9488",
-  "#0284c7", "#4f46e5", "#9333ea", "#c026d3", "#475569",
-] as const;
+export { DEFAULT_TEAM_COLORS as TEAM_COLORS } from "@/features/teams/identity";
 
 // Fictional names only.
 export const FIRST_NAMES = [

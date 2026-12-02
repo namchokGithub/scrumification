@@ -6,7 +6,7 @@ import { getTeamPoints } from "@/features/points/queries";
 import { listInventory, listShopForTeam, type ShopItemView } from "@/features/shop/queries";
 import { listTeams } from "@/features/teams/queries";
 import { canActOnTeam, canViewTeamPrivate, isAdmin } from "@/lib/permissions";
-import { formatPoints } from "@/lib/points";
+import { Points } from "@/components/points";
 import { requireUser } from "@/lib/session";
 import { saleStatusText } from "@/features/shop/sale-status";
 import { ITEM_TYPE_LABELS, formatDate } from "@/lib/shop-labels";
@@ -55,10 +55,10 @@ export default async function ShopPage({ searchParams }: PageProps<"/shop">) {
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-2">
         <h1 className="text-2xl font-semibold">ร้านค้า</h1>
-        <p>
-          ยอดคงเหลือของทีม {team.name}:{" "}
-          <span aria-label="ยอดคงเหลือ" className="font-semibold">
-            {formatPoints(points.balance)}
+        <p className="flex flex-wrap items-center gap-2">
+          ยอดคงเหลือของทีม {team.name}:
+          <span aria-label="ยอดคงเหลือ" className="rounded-full border border-reward/30 bg-reward-soft px-3 py-0.5 text-lg font-semibold">
+            <Points value={points.balance} />
           </span>
         </p>
       </div>
@@ -67,7 +67,7 @@ export default async function ShopPage({ searchParams }: PageProps<"/shop">) {
       )}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {items.map((item) => (
-          <article key={item.id} aria-label={item.name} className="flex flex-col gap-2 rounded-md border p-4">
+          <article key={item.id} aria-label={item.name} className="flex flex-col gap-2 rounded-xl border bg-card p-4 transition hover:border-primary/40 hover:shadow-md">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={item.imagePath} alt="" className="h-24 w-full object-contain" />
             <div className="flex items-center justify-between gap-2">
@@ -75,11 +75,13 @@ export default async function ShopPage({ searchParams }: PageProps<"/shop">) {
               <Badge variant="secondary">{ITEM_TYPE_LABELS[item.type]}</Badge>
             </div>
             {item.description && <p className="text-sm text-muted-foreground">{item.description}</p>}
-            <p className="font-medium">{item.price} แต้ม</p>
+            <p className="font-semibold">
+              <Points value={String(item.price)} /> <span className="text-sm font-normal text-muted-foreground">แต้ม</span>
+            </p>
             {conditions(item) && <p className="text-sm text-muted-foreground">{conditions(item)}</p>}
             {canAct && <BuyForm teamId={team.id} item={item} disabled={!item.onSale} />}
             {saleStatusText(item.status, item) && (
-              <p className="text-sm text-amber-700 dark:text-amber-400">{saleStatusText(item.status, item)}</p>
+              <p className="text-sm text-reward">{saleStatusText(item.status, item)}</p>
             )}
           </article>
         ))}

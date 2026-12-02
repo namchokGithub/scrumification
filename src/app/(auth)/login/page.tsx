@@ -1,4 +1,6 @@
+import Image from "next/image";
 import { redirect } from "next/navigation";
+import logo from "@/assets/images/MakulScrumLogo.png";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { safeCallbackPath } from "@/lib/callback-path";
 import { getCurrentUser } from "@/lib/session";
@@ -11,10 +13,11 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   if (await getCurrentUser()) redirect(callbackUrl);
 
   return (
-    <main className="flex flex-1 items-center justify-center p-4">
+    <main className="flex flex-1 flex-col items-center justify-center gap-6 p-4">
+      <Image src={logo} alt="MakulScrum" width={280} priority className="h-auto w-56 sm:w-72" />
       <Card className="w-full max-w-sm">
         <CardHeader>
-          <CardTitle>Scrumification</CardTitle>
+          <CardTitle>เข้าสู่ระบบ</CardTitle>
         </CardHeader>
         <CardContent>
           <LoginForm callbackUrl={callbackUrl} />
