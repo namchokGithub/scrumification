@@ -42,7 +42,13 @@ export default async function AdminShopPage() {
         <TableBody>
           {items.map((item) => (
             <TableRow key={item.id}>
-              <TableCell>{item.name}</TableCell>
+              <TableCell>
+                <span className="flex items-center gap-2">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={item.imagePath} alt="" className="size-8 object-contain" />
+                  {item.name}
+                </span>
+              </TableCell>
               <TableCell>
                 <Badge variant="secondary">{ITEM_TYPE_LABELS[item.type]}</Badge>
               </TableCell>

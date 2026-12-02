@@ -11,6 +11,13 @@ test("player buys a common item and requests to use it", async ({ page }) => {
   await expect(page.getByRole("dialog")).toContainText("ซื้อ ขนมว่างประจำทีม 1 ชิ้น รวม 50 แต้ม?");
   await page.getByRole("button", { name: "ยืนยันการซื้อ" }).click();
   await expect(page.getByLabel("ยอดคงเหลือ")).toHaveText("150");
+  // The card and the summary at the top show what the team owns, without scrolling to the inventory.
+  await expect(page.getByRole("article", { name: "ขนมว่างประจำทีม" })).toContainText("มีในคลัง 1");
+  const summary = page.getByRole("link", { name: /^คลังของทีม/ });
+  await expect(summary).toContainText(/มี \d+ ชิ้น/);
+  await summary.click();
+  await expect(page).toHaveURL(/#inventory$/);
+  await expect(page.getByRole("region", { name: "คลังของทีม" })).toBeInViewport();
   const row = page.getByRole("region", { name: "คลังของทีม" }).getByRole("row", { name: /ขนมว่างประจำทีม/ });
   await row.getByRole("button", { name: "ขอใช้" }).click();
   await expect(row.getByRole("cell").nth(2)).toHaveText("1");

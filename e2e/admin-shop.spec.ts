@@ -10,8 +10,16 @@ test("admin creates a special item", async ({ page }) => {
   await page.getByLabel("ประเภท").selectOption({ label: "พิเศษ" });
   await page.getByLabel("ราคา").fill("10");
   await page.getByLabel("สต็อก").fill("3");
+  // Defaults to the type's image; the admin picks another preset.
+  await expect(page.getByRole("radio", { name: "ค่าเริ่มต้น" })).toBeChecked();
+  await page.getByRole("radio", { name: "ไอเทมรายวัน" }).check();
   await page.getByRole("button", { name: "บันทึก" }).click();
   await expect(page.getByRole("row", { name: /ไอเทม E2E/ })).toContainText("สต็อก 3");
+  await page.goto("/shop");
+  await expect(page.getByRole("article", { name: "ไอเทม E2E" }).locator("img")).toHaveAttribute(
+    "src",
+    "/images/items/daily.png",
+  );
 });
 
 test("bought item cannot be deleted", async ({ page }) => {

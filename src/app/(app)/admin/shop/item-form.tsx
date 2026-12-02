@@ -5,7 +5,9 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { ITEM_IMAGE, ITEM_IMAGES } from "@/features/shop/images";
 import type { ShopItemRow } from "@/features/shop/items-service";
+import { cn } from "@/lib/utils";
 import type { ActionResult } from "@/lib/action-result";
 import { selectClass } from "../achievements/achievement-form";
 
@@ -54,6 +56,15 @@ export function ItemForm({
         <Input id="sf-description" name="description" defaultValue={value("description")} />
         <FieldError errors={errors?.description} />
       </div>
+      <ImagePicker
+        initial={
+          kept?.imagePath ??
+          (item && item.imagePath !== ITEM_IMAGE[item.type] && ITEM_IMAGES.some((i) => i.path === item.imagePath)
+            ? item.imagePath
+            : "")
+        }
+        errors={errors?.imagePath}
+      />
       {/* Stock as rendered: the server refuses the save if it changed meanwhile. */}
       {item?.type === "special" && <input type="hidden" name="expectedStock" value={item.stock ?? ""} />}
       <TypeFields
@@ -127,5 +138,47 @@ function TypeFields({
         </>
       )}
     </>
+  );
+}
+
+/** Preset images as a radio grid; "" means the type's default image. */
+function ImagePicker({ initial, errors }: { initial: string; errors?: string[] }) {
+  const [image, setImage] = useState(initial);
+  const options = [{ path: "", label: "ค่าเริ่มต้น" }, ...ITEM_IMAGES];
+  return (
+    <fieldset className="flex flex-col gap-2">
+      <legend className="mb-2 text-sm font-medium">รูปไอเทม</legend>
+      <div className="grid max-h-56 grid-cols-3 gap-2 overflow-y-auto sm:grid-cols-4">
+        {options.map((o) => (
+          <label
+            key={o.path || "default"}
+            className={cn(
+              "relative flex cursor-pointer flex-col items-center gap-1 rounded-lg border p-2 text-center text-xs transition has-focus-visible:ring-2 has-focus-visible:ring-ring",
+              image === o.path ? "border-primary bg-primary/10" : "hover:border-primary/40",
+            )}
+          >
+            <input
+              type="radio"
+              name="imagePath"
+              value={o.path}
+              checked={image === o.path}
+              onChange={() => setImage(o.path)}
+              // Covers the whole tile, so a click anywhere on it lands on the radio itself.
+              className="absolute inset-0 z-10 cursor-pointer opacity-0"
+            />
+            {o.path ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={o.path} alt="" className="size-12 object-contain" />
+            ) : (
+              <span className="flex size-12 items-center justify-center rounded-md border border-dashed text-muted-foreground">
+                อัตโนมัติ
+              </span>
+            )}
+            {o.label}
+          </label>
+        ))}
+      </div>
+      <FieldError errors={errors} />
+    </fieldset>
   );
 }

@@ -13,7 +13,7 @@ import { runAction } from "@/lib/run-action";
 const PATHS = ["/admin/shop", "/shop"];
 const idSchema = z.number().int().positive();
 const FIELDS = [
-  "name", "description", "type", "price", "stock", "dailyLimit",
+  "name", "description", "type", "imagePath", "price", "stock", "dailyLimit",
   "saleStartTime", "saleEndTime", "saleStartDate", "saleEndDate", "expectedStock",
 ];
 

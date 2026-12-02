@@ -1,3 +1,4 @@
+import { PackageIcon } from "lucide-react";
 import { notFound } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -50,6 +51,9 @@ export default async function ShopPage({ searchParams }: PageProps<"/shop">) {
     listShopForTeam(team.id, new Date()),
     listInventory(team.id),
   ]);
+  const ownedById = new Map(inventory.map((r) => [r.shopItemId, r.owned]));
+  const ownedTotal = inventory.reduce((n, r) => n + r.owned, 0);
+  const pendingTotal = inventory.reduce((n, r) => n + r.pending, 0);
 
   return (
     <div className="flex flex-col gap-6">
@@ -60,6 +64,16 @@ export default async function ShopPage({ searchParams }: PageProps<"/shop">) {
           <span aria-label="ยอดคงเหลือ" className="rounded-full border border-reward/30 bg-reward-soft px-3 py-0.5 text-lg font-semibold">
             <Points value={points.balance} />
           </span>
+          <a
+            href="#inventory"
+            className="inline-flex items-center gap-1.5 rounded-full border bg-card px-3 py-1 text-sm transition hover:border-primary/40"
+          >
+            <PackageIcon aria-hidden className="size-4 text-primary" />
+            คลังของทีม
+            <span className="text-muted-foreground">
+              · มี {ownedTotal} ชิ้น{pendingTotal > 0 && ` · รออนุมัติ ${pendingTotal}`}
+            </span>
+          </a>
         </p>
       </div>
       {(isAdmin(user) || user.role === "product_owner") && (
@@ -75,6 +89,12 @@ export default async function ShopPage({ searchParams }: PageProps<"/shop">) {
               <Badge variant="secondary">{ITEM_TYPE_LABELS[item.type]}</Badge>
             </div>
             {item.description && <p className="text-sm text-muted-foreground">{item.description}</p>}
+            {(ownedById.get(item.id) ?? 0) > 0 && (
+              <p className="inline-flex w-fit items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+                <PackageIcon aria-hidden className="size-3" />
+                มีในคลัง {ownedById.get(item.id)}
+              </p>
+            )}
             <p className="font-semibold">
               <Points value={String(item.price)} /> <span className="text-sm font-normal text-muted-foreground">แต้ม</span>
             </p>
@@ -86,7 +106,7 @@ export default async function ShopPage({ searchParams }: PageProps<"/shop">) {
           </article>
         ))}
       </div>
-      <section aria-label="คลังของทีม" className="flex flex-col gap-2">
+      <section id="inventory" aria-label="คลังของทีม" className="flex scroll-mt-20 flex-col gap-2">
         <h2 className="text-lg font-semibold">คลังของทีม</h2>
         {inventory.length === 0 ? (
           <p className="text-sm text-muted-foreground">ยังไม่มีไอเทมในคลัง</p>
@@ -103,7 +123,13 @@ export default async function ShopPage({ searchParams }: PageProps<"/shop">) {
             <TableBody>
               {inventory.map((row) => (
                 <TableRow key={row.shopItemId}>
-                  <TableCell>{row.name}</TableCell>
+                  <TableCell>
+                    <span className="flex items-center gap-2">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={row.imagePath} alt="" className="size-8 object-contain" />
+                      {row.name}
+                    </span>
+                  </TableCell>
                   <TableCell>{row.owned}</TableCell>
                   <TableCell>{row.pending}</TableCell>
                   <TableCell>
