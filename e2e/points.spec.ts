@@ -13,7 +13,7 @@ for (const username of ["demo-player", "demo-mentor"]) {
     await expect(page.getByRole("heading", { name: "แต้มของทีม มกุล 0" })).toBeVisible();
     await expect(page.getByLabel("ยอดคงเหลือ")).toHaveText("200");
     await expect(page.getByLabel("แต้มสะสม")).toHaveText("260");
-    await expect(page.getByRole("row", { name: /ลงทะเบียนครบ/ })).toContainText("60");
+    await expect(page.getByRole("listitem").filter({ hasText: "ลงทะเบียนครบ" })).toContainText("60");
     const otherTeam = await teamIdOf(page, "มกุล 1");
     await page.goto(`/?team=${otherTeam}`);
     await expect(page.getByRole("heading", { name: "แต้มของทีม มกุล 0" })).toBeVisible();

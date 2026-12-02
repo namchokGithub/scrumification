@@ -17,21 +17,12 @@ import { requireUser } from "@/lib/session";
 import { parseTeamId } from "@/lib/team-picker";
 import { bangkokDate, bangkokTime } from "@/lib/time";
 import { CheckInButton } from "./check-in-button";
-import { orderByWindow, type WindowState } from "./window";
+import { orderByWindow } from "@/features/activities/window";
+import { ActivityStatePill } from "@/components/activity-state-pill";
 
 const hhmm = (t: string) => t.slice(0, 5);
 const status = (e: { checkedInAt: Date; checkedInByName: string }) =>
   `เช็กอินแล้ว ${hhmm(bangkokTime(e.checkedInAt))} โดย ${e.checkedInByName}`;
-
-function StatePill({ state, start }: { state: WindowState; start: string }) {
-  if (state === "open") {
-    return <span className="rounded-full bg-highlight/15 px-2 py-0.5 text-xs font-medium text-highlight">เปิดอยู่</span>;
-  }
-  if (state === "upcoming") {
-    return <span className="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">เปิด {hhmm(start)}</span>;
-  }
-  return <span className="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">ปิดแล้ว</span>;
-}
 
 export default async function CheckInPage({ searchParams }: PageProps<"/check-in">) {
   const user = await requireUser();
@@ -106,7 +97,7 @@ export default async function CheckInPage({ searchParams }: PageProps<"/check-in
           <span className="text-sm text-muted-foreground">
             {hhmm(a.startTime)}–{hhmm(a.endTime)}
           </span>
-          <StatePill state={a.state} start={a.startTime} />
+          <ActivityStatePill state={a.state} start={a.startTime} />
           <span
             className={`ml-auto rounded-full px-2.5 py-0.5 text-sm font-medium tabular-nums ${
               players.length > 0 && done === players.length ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300" : "bg-muted"

@@ -1,29 +1,21 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import { listActivitiesOn } from "@/features/activities/queries";
+import { listActivitiesOn, listCheckIns } from "@/features/activities/queries";
 import { getTeamRank } from "@/features/leaderboard/queries";
 import { getTeamPoints, listTeamAchievements } from "@/features/points/queries";
 import { getLeaderboardVisible } from "@/features/settings/service";
 import { listUnseenDecisions } from "@/features/shop/service";
-import { listTeams, type Team } from "@/features/teams/queries";
+import { getTeamWithMembers, listTeams, type Team } from "@/features/teams/queries";
 import { TeamSwitcher } from "@/components/team-switcher";
 import { Points } from "@/components/points";
 import { TeamBadge } from "@/components/team-badge";
 import { canViewLeaderboard, canViewTeamPrivate, isAdmin } from "@/lib/permissions";
-import { formatPoints } from "@/lib/points";
 import { ROLE_LABELS } from "@/lib/role-labels";
 import { requireUser } from "@/lib/session";
 import { pickViewTeam } from "@/lib/team-picker";
+import { bangkokDate, bangkokTime } from "@/lib/time";
+import { AchievementBadges } from "./_home/achievement-badges";
 import { Notifications } from "./_home/notifications";
-import { bangkokDate } from "@/lib/time";
+import { TodayActivities } from "./_home/today-activities";
 
 async function TeamPoints({ team, showRank }: { team: Team; showRank: boolean }) {
   const [points, achievements, rank] = await Promise.all([
@@ -60,27 +52,7 @@ async function TeamPoints({ team, showRank }: { team: Team; showRank: boolean })
           </div>
         )}
       </dl>
-      <h2 className="text-lg font-semibold">Achievement ของทีม</h2>
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>ชื่อ</TableHead>
-            <TableHead>รายละเอียด</TableHead>
-            <TableHead>จำนวน</TableHead>
-            <TableHead>แต้มที่ได้</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {achievements.map((a) => (
-            <TableRow key={a.achievementId}>
-              <TableCell>{a.name}</TableCell>
-              <TableCell className="text-muted-foreground">{a.detail ?? "–"}</TableCell>
-              <TableCell>{a.count}</TableCell>
-              <TableCell>{formatPoints(a.earned)}</TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
+      <AchievementBadges achievements={achievements} />
     </section>
   );
 }
@@ -89,12 +61,17 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
   const user = await requireUser();
   const params = await searchParams;
   const teamParam = Array.isArray(params.team) ? params.team[0] : params.team;
-  const [activities, teams] = await Promise.all([
-    listActivitiesOn(bangkokDate(new Date())),
-    listTeams(),
-  ]);
+  const now = new Date();
+  const date = bangkokDate(now);
+  const [activities, teams] = await Promise.all([listActivitiesOn(date), listTeams()]);
   const team = pickViewTeam(user, teams, teamParam);
   if (team && !canViewTeamPrivate(user, team.id)) notFound();
+  const today = team
+    ? await Promise.all([listCheckIns(team.id, date), getTeamWithMembers(team.id)]).then(([checkIns, data]) => ({
+        checkIns,
+        playerIds: (data?.players ?? []).map((p) => p.id),
+      }))
+    : null;
   const canSwitch = isAdmin(user) || user.role === "product_owner";
   const showRank = canViewLeaderboard(user, await getLeaderboardVisible());
   // Read-only here; the browser marks them seen after showing them.
@@ -115,26 +92,12 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
           {user.role === "player" ? "คุณยังไม่มีทีม" : "ยังไม่มีทีม"}
         </p>
       )}
-      <section className="flex flex-col gap-2">
-        <h2 className="text-lg font-semibold">กิจกรรมวันนี้</h2>
-        {activities.length === 0 ? (
-          <p className="text-sm text-muted-foreground">ไม่มีกิจกรรมในวันนี้</p>
-        ) : (
-          <ul className="flex flex-col gap-1">
-            {activities.map((a) => (
-              <li key={a.id}>
-                {a.name}{" "}
-                <span className="text-sm text-muted-foreground">
-                  {a.startTime.slice(0, 5)}–{a.endTime.slice(0, 5)}
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-        <Link href="/check-in" className="text-sm underline">
-          ไปหน้าเช็กอิน
-        </Link>
-      </section>
+      <TodayActivities
+        activities={activities}
+        now={bangkokTime(now)}
+        team={team && today ? { checkIns: today.checkIns, playerIds: today.playerIds } : undefined}
+        selfId={user.role === "player" && team?.id === user.teamId ? user.id : undefined}
+      />
     </div>
   );
 }

@@ -51,7 +51,7 @@ test("home lists today's activities", async ({ page }) => {
   await login(page, "demo-player");
   await expect(page.getByRole("heading", { name: "กิจกรรมวันนี้" })).toBeVisible();
   await expect(
-    page.getByRole("listitem").filter({ hasText: "ลงทะเบียนเข้าค่าย" }),
+    page.getByRole("region", { name: "กิจกรรมวันนี้" }).getByRole("listitem").filter({ hasText: "ลงทะเบียนเข้าค่าย" }),
   ).toBeVisible();
 });
 
