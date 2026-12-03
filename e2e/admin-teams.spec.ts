@@ -1,10 +1,10 @@
 import { expect, test } from "@playwright/test";
-import { login } from "./helpers";
+import { login, openAdmin } from "./helpers";
 
 test("admin renames a team, duplicate names are refused, and the name is restored", async ({ page }) => {
   await login(page, "demo-scrummaster");
   await expect(page).toHaveURL("/");
-  await page.getByRole("link", { name: "จัดการทีม" }).click();
+  await openAdmin(page, "ทีม");
   const rename = async (from: RegExp, to: string) => {
     await page.getByRole("row", { name: from }).getByRole("button", { name: "แก้ไข" }).click();
     await page.getByLabel("ชื่อทีม").fill(to);

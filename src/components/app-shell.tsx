@@ -1,56 +1,59 @@
+import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { logoutAction } from "@/app/(auth)/login/actions";
 import { Button } from "@/components/ui/button";
+import { ThemeToggle } from "@/components/theme-toggle";
+import logo from "@/assets/images/MakulScrumLogo.png";
 import type { CurrentUser } from "@/features/auth/service";
-import { canViewReports, isAdmin } from "@/lib/permissions";
+import { isAdmin } from "@/lib/permissions";
+import { ADMIN_MENU, mainMenu } from "./nav/menu";
+import { MobileNav } from "./nav/mobile-nav";
+import { NavLinks } from "./nav/nav-links";
 
-type MenuItem = { href: string; label: string };
-
-function menuFor(user: CurrentUser): MenuItem[] {
-  const items: MenuItem[] = [{ href: "/", label: "หน้าหลัก" }];
-  items.push({ href: "/check-in", label: "เช็กอิน" });
-  items.push({ href: "/shop", label: "ร้านค้า" });
-  items.push({ href: "/leaderboard", label: "Leaderboard" });
-  items.push({ href: "/kanban", label: "Kanban" });
-  items.push({ href: "/teams", label: "ทีมทั้งหมด" });
-  if (user.teamId !== null) items.push({ href: `/teams/${user.teamId}`, label: "ทีมของฉัน" });
-  if (canViewReports(user)) items.push({ href: "/reports/activities", label: "รายงาน" });
-  if (isAdmin(user)) items.push({ href: "/admin/users", label: "จัดการผู้ใช้" });
-  if (isAdmin(user)) items.push({ href: "/admin/teams", label: "จัดการทีม" });
-  if (isAdmin(user)) items.push({ href: "/admin/activities", label: "จัดการกิจกรรม" });
-  if (isAdmin(user)) items.push({ href: "/admin/achievements", label: "จัดการ achievement" });
-  if (isAdmin(user)) items.push({ href: "/admin/special-awards", label: "รางวัลพิเศษ" });
-  if (isAdmin(user)) items.push({ href: "/admin/shop", label: "จัดการร้านค้า" });
-  if (isAdmin(user)) items.push({ href: "/admin/item-requests", label: "คำขอใช้ไอเทม" });
-  if (isAdmin(user)) items.push({ href: "/admin/individual-awards", label: "รางวัลรายบุคคล" });
-  if (isAdmin(user)) items.push({ href: "/admin/works", label: "จัดการงาน" });
-  // Later slices add menu items here.
-  return items;
+function Account({ user }: { user: CurrentUser }) {
+  return (
+    <div className="flex items-center gap-3">
+      {isAdmin(user) && (
+        <span className="rounded-full bg-linear-to-r from-blue-600 to-red-600 px-2 py-0.5 text-xs font-semibold text-white">
+          ทีมงาน
+        </span>
+      )}
+      <span className="truncate text-sm text-muted-foreground">{user.name}</span>
+      <form action={logoutAction}>
+        <Button type="submit" variant="outline" size="sm">
+          ออกจากระบบ
+        </Button>
+      </form>
+    </div>
+  );
 }
 
 export function AppShell({ user, children }: { user: CurrentUser; children: ReactNode }) {
+  const items = mainMenu(user);
+  const staff = isAdmin(user);
   return (
-    <div className="flex min-h-full flex-1 flex-col">
-      <header className="border-b">
-        <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-4 px-4 py-3">
-          <span className="font-semibold">Scrumification</span>
-          <nav className="flex flex-1 flex-wrap gap-4 text-sm">
-            {menuFor(user).map((item) => (
-              <Link key={item.href} href={item.href} className="hover:underline">
-                {item.label}
-              </Link>
-            ))}
+    // data-theme-staff switches the color tokens (globals.css) for admins.
+    <div className="flex min-h-full flex-1 flex-col" data-theme-staff={staff || undefined}>
+      <header className="sticky top-0 z-40 border-b bg-background/80 backdrop-blur">
+        {staff && <div aria-hidden className="h-0.5 bg-linear-to-r from-staff-blue via-staff-blue to-staff-red" />}
+        <div className="mx-auto flex max-w-6xl items-center gap-2 px-4 py-2">
+          <MobileNav items={items} adminGroups={staff ? ADMIN_MENU : []} footer={<Account user={user} />} />
+          <Link href="/" className="mr-2 shrink-0" aria-label="MakulScrum หน้าหลัก">
+            <Image src={logo} alt="" height={36} className="h-9 w-auto" priority />
+          </Link>
+          <nav aria-label="เมนูหลัก" className="hidden flex-1 lg:block">
+            <NavLinks items={items} className="flex items-center gap-0.5" />
           </nav>
-          <span className="text-sm text-muted-foreground">{user.name}</span>
-          <form action={logoutAction}>
-            <Button type="submit" variant="outline" size="sm">
-              ออกจากระบบ
-            </Button>
-          </form>
+          <div className="ml-auto flex items-center gap-2">
+            <ThemeToggle />
+            <div className="hidden lg:block">
+              <Account user={user} />
+            </div>
+          </div>
         </div>
       </header>
-      <main className="mx-auto w-full max-w-5xl flex-1 p-4">{children}</main>
+      <main className="mx-auto w-full max-w-6xl flex-1 p-4">{children}</main>
     </div>
   );
 }

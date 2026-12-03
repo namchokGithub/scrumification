@@ -26,12 +26,22 @@ test("special and common", () => {
 });
 
 test("reason texts tell the player when to come back", () => {
-  expect(saleStatusText("not_yet", daily)).toBe("ยังไม่ถึงเวลาขาย (เปิด 12:00)");
-  expect(saleStatusText("closed_today", daily)).toBe("หมดเวลาขายวันนี้ (เปิดอีกครั้งพรุ่งนี้ 12:00)");
-  expect(saleStatusText("sold_out_today", daily)).toBe("วันนี้ขายหมดแล้ว");
-  expect(saleStatusText("out_of_dates", { ...daily, saleStartDate: "2026-12-05", saleEndDate: "2026-12-06" })).toBe(
-    "ขายเฉพาะ 05/12/2026 – 06/12/2026",
-  );
-  expect(saleStatusText("sold_out", daily)).toBe("สินค้าหมด");
-  expect(saleStatusText("on_sale", daily)).toBeNull();
+  const today = "2026-12-01";
+  expect(saleStatusText("not_yet", daily, today)).toBe("ยังไม่ถึงเวลาขาย (เปิด 12:00)");
+  expect(saleStatusText("closed_today", daily, today)).toBe("หมดเวลาขายวันนี้ (เปิดอีกครั้งพรุ่งนี้ 12:00)");
+  expect(saleStatusText("sold_out_today", daily, today)).toBe("วันนี้ขายหมดแล้ว");
+  expect(saleStatusText("sold_out", daily, today)).toBe("สินค้าหมด");
+  expect(saleStatusText("on_sale", daily, today)).toBeNull();
+});
+
+test("B-m1: on the last sale day there is no 'tomorrow'", () => {
+  const lastDay = { ...daily, saleEndDate: "2026-12-01" };
+  expect(saleStatusText("closed_today", lastDay, "2026-12-01")).toBe("หมดเวลาขายวันนี้ (วันนี้เป็นวันสุดท้าย)");
+  expect(saleStatusText("sold_out_today", lastDay, "2026-12-01")).toBe("วันนี้ขายหมดแล้ว (วันนี้เป็นวันสุดท้าย)");
+});
+
+test("B-m2: out-of-dates reason doesn't repeat the dates already shown in the conditions", () => {
+  const ranged = { ...daily, saleStartDate: "2026-12-05", saleEndDate: "2026-12-06" };
+  expect(saleStatusText("out_of_dates", ranged, "2026-12-01")).toBe("ยังไม่ถึงช่วงวันที่ขาย");
+  expect(saleStatusText("out_of_dates", ranged, "2026-12-07")).toBe("หมดช่วงวันที่ขายแล้ว");
 });

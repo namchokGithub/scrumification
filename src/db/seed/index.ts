@@ -22,6 +22,7 @@ import {
   LAST_NAMES,
   TEAM_COLORS,
 } from "./data";
+import { TEAM_IMAGES } from "@/features/teams/identity";
 
 /** Seeds an empty database. Later slices add their data here. */
 export async function seedDemo(
@@ -40,7 +41,7 @@ export async function seedDemo(
         name: `มกุล ${n}`,
         displayOrder: n,
         color,
-        imagePath: `/images/teams/cluster${n}.png`,
+        imagePath: TEAM_IMAGES[n],
       })),
     )
     .returning({ id: teams.id, displayOrder: teams.displayOrder });

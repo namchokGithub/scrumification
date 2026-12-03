@@ -11,6 +11,13 @@ test("player buys a common item and requests to use it", async ({ page }) => {
   await expect(page.getByRole("dialog")).toContainText("ซื้อ ขนมว่างประจำทีม 1 ชิ้น รวม 50 แต้ม?");
   await page.getByRole("button", { name: "ยืนยันการซื้อ" }).click();
   await expect(page.getByLabel("ยอดคงเหลือ")).toHaveText("150");
+  // The card and the summary at the top show what the team owns, without scrolling to the inventory.
+  await expect(page.getByRole("article", { name: "ขนมว่างประจำทีม" })).toContainText("มีในคลัง 1");
+  const summary = page.getByRole("link", { name: /^คลังของทีม/ });
+  await expect(summary).toContainText(/มี \d+ ชิ้น/);
+  await summary.click();
+  await expect(page).toHaveURL(/#inventory$/);
+  await expect(page.getByRole("region", { name: "คลังของทีม" })).toBeInViewport();
   const row = page.getByRole("region", { name: "คลังของทีม" }).getByRole("row", { name: /ขนมว่างประจำทีม/ });
   await row.getByRole("button", { name: "ขอใช้" }).click();
   await expect(row.getByRole("cell").nth(2)).toHaveText("1");
@@ -41,6 +48,9 @@ test("approval shows once on the team's Home", async ({ page, browser }) => {
   await player.goto("/shop");
   await player.getByRole("article", { name: "บัตรผ่านด่วน" }).getByRole("button", { name: "ซื้อ" }).click();
   await player.getByRole("button", { name: "ยืนยันการซื้อ" }).click();
+  // Wait for the purchase: admin-shop.spec leaves one ticket in stock, so "ขอใช้" is already there
+  // and clicking it while the buy is in flight was lost on CI.
+  await expect(player.getByText("ซื้อ บัตรผ่านด่วน แล้ว")).toBeVisible();
   const row = player.getByRole("region", { name: "คลังของทีม" }).getByRole("row", { name: /บัตรผ่านด่วน/ });
   await row.getByRole("button", { name: "ขอใช้" }).click();
   await expect(player.getByText("ส่งคำขอใช้แล้ว")).toBeVisible();
@@ -77,8 +87,9 @@ test("a failed purchase keeps the quantity, and unavailable items say why", asyn
   await expect(page.getByText("แต้มไม่พอ")).toBeVisible();
   await expect(secret.getByLabel("จำนวน")).toHaveValue("2");
   const ticket = page.getByRole("article", { name: "ตั๋วเลื่อนส่งงาน" }); // sells 12:00–13:00 only
-  const hour = Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Bangkok", hour: "2-digit", hourCycle: "h23" }).format(new Date()));
-  if (hour !== 12) {
+  // Bangkok HH:MM:SS; skip the check within a minute of either edge, where the page and this clock may disagree.
+  const time = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Bangkok", timeStyle: "medium", hourCycle: "h23" }).format(new Date());
+  if (time < "11:59:00" || time > "13:01:00") {
     await expect(ticket).toContainText(/ยังไม่ถึงเวลาขาย \(เปิด 12:00\)|หมดเวลาขายวันนี้ \(เปิดอีกครั้งพรุ่งนี้ 12:00\)/);
     await expect(ticket.getByRole("button", { name: "ซื้อ" })).toBeDisabled();
   }

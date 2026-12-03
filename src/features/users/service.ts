@@ -1,6 +1,7 @@
-import { and, asc, eq, inArray, ne, sql } from "drizzle-orm";
+import { and, asc, eq, ilike, inArray, isNull, ne, or, sql } from "drizzle-orm";
+import { z } from "zod";
 import { db } from "@/db/client";
-import { teams, users, type Role } from "@/db/schema";
+import { teams, userRole, users, type Role } from "@/db/schema";
 import { CsvImportError, DomainError } from "@/lib/errors";
 import { pgCode } from "@/lib/pg-error";
 import { hashPassword } from "@/lib/password";
@@ -38,8 +39,33 @@ async function loadTarget(id: number) {
 const selfLockout = () =>
   new DomainError("FORBIDDEN", "ไม่สามารถปิดใช้งาน ลบ หรือเปลี่ยน role ของบัญชีตัวเองได้");
 
-export async function listUsers(actor: Actor): Promise<UserListItem[]> {
+/** List filters from the URL: anything invalid is dropped instead of failing the page. */
+const userFilterSchema = z.object({
+  q: z.string().trim().min(1).max(100).optional().catch(undefined),
+  team: z
+    .union([z.literal("none"), z.coerce.number().int().positive().max(2147483647)])
+    .optional()
+    .catch(undefined),
+  role: z.enum(userRole.enumValues).optional().catch(undefined),
+  status: z.enum(["active", "inactive"]).optional().catch(undefined),
+});
+export type UserFilter = z.infer<typeof userFilterSchema>;
+
+export function parseUserFilter(input: unknown): UserFilter {
+  return userFilterSchema.parse(input ?? {});
+}
+
+const likePattern = (q: string) => `%${q.replace(/[\\%_]/g, "\\$&")}%`;
+
+export async function listUsers(actor: Actor, filter: unknown = {}): Promise<UserListItem[]> {
   assertAdmin(actor);
+  const f = parseUserFilter(filter);
+  const where = and(
+    f.q ? or(ilike(users.name, likePattern(f.q)), ilike(users.username, likePattern(f.q))) : undefined,
+    f.team === "none" ? isNull(users.teamId) : f.team !== undefined ? eq(users.teamId, f.team) : undefined,
+    f.role ? eq(users.role, f.role) : undefined,
+    f.status ? eq(users.isActive, f.status === "active") : undefined,
+  );
   return db
     .select({
       id: users.id,
@@ -54,6 +80,7 @@ export async function listUsers(actor: Actor): Promise<UserListItem[]> {
     })
     .from(users)
     .leftJoin(teams, eq(users.teamId, teams.id))
+    .where(where)
     .orderBy(sql`${teams.displayOrder} asc nulls last`, asc(users.role), asc(users.username));
 }
 

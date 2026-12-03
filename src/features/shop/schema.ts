@@ -1,13 +1,11 @@
 import { z } from "zod";
 import { isRealDate } from "@/features/activities/schema";
+import { ITEM_IMAGE, isItemImage } from "./images";
 
-export type ShopItemType = "common" | "daily" | "special";
+export { ITEM_IMAGE };
 
-export const ITEM_IMAGE: Record<ShopItemType, string> = {
-  common: "/images/items/common.png",
-  daily: "/images/items/daily.png",
-  special: "/images/items/special.png",
-};
+export type { ShopItemType } from "./images";
+
 
 const empty = (v: unknown) => v === "" || v === null || v === undefined;
 
@@ -56,6 +54,12 @@ export const shopItemInputSchema = z
       .transform((v) => v?.trim() || null)
       .refine((v) => v === null || v.length <= 1000, "รายละเอียดยาวเกินไป"),
     type: z.enum(["common", "daily", "special"], { message: "กรุณาเลือกประเภท" }),
+    // Only preset images: the value lands in <img src>, so arbitrary paths or URLs are refused.
+    imagePath: z
+      .string()
+      .nullish()
+      .transform((v) => v?.trim() || null)
+      .refine((v) => v === null || isItemImage(v), "กรุณาเลือกรูปไอเทม"),
     price: z.coerce.number({ message: PRICE_MSG }).int(PRICE_MSG).min(1, PRICE_MSG).max(100000, PRICE_MSG),
     stock: optionalInt(0, "สต็อกต้องเป็นจำนวนเต็มตั้งแต่ 0"),
     dailyLimit: optionalInt(1, "จำนวนต่อวันต้องเป็นจำนวนเต็มตั้งแต่ 1"),
@@ -85,7 +89,7 @@ export const shopItemInputSchema = z
     description: v.description,
     type: v.type,
     price: v.price,
-    imagePath: ITEM_IMAGE[v.type],
+    imagePath: v.imagePath ?? ITEM_IMAGE[v.type],
     stock: v.type === "special" ? v.stock : null,
     dailyLimit: v.type === "daily" ? v.dailyLimit : null,
     saleStartTime: v.type === "daily" ? v.saleStartTime : null,

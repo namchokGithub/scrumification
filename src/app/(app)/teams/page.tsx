@@ -1,5 +1,5 @@
-import Image from "next/image";
 import Link from "next/link";
+import { TeamBadge } from "@/components/team-badge";
 import { listTeams } from "@/features/teams/queries";
 import { requireUser } from "@/lib/session";
 
@@ -14,16 +14,10 @@ export default async function TeamsPage() {
           <Link
             key={t.id}
             href={`/teams/${t.id}`}
-            className="flex flex-col gap-3 rounded-lg border p-3 hover:bg-muted"
+            className="flex flex-col gap-3 rounded-xl border border-t-4 bg-card p-3 transition hover:-translate-y-0.5 hover:shadow-lg"
+            style={{ borderTopColor: t.color }}
           >
-            <div className="h-2 rounded-full" style={{ backgroundColor: t.color }} />
-            <Image
-              src={t.imagePath}
-              alt=""
-              width={96}
-              height={96}
-              className="mx-auto size-24 object-contain"
-            />
+            <TeamBadge team={t} size={96} className="mx-auto" />
             <span className="text-center font-medium">{t.name}</span>
           </Link>
         ))}

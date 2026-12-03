@@ -185,3 +185,19 @@ test("moving a player locks teams before the player, like check-ins (no deadlock
   await expect(moving).resolves.toBeUndefined();
   expect((await db.query.users.findFirst({ where: eq(users.id, playerId) }))!.teamId).toBe(team1);
 });
+
+test("listUsers filters by name/username, team, role and status (filters from the URL are untrusted)", async () => {
+  const names = async (f: Record<string, unknown>) => (await listUsers(admin, f)).map((u) => u.username);
+  expect(await names({ q: "p0-" })).toEqual(["p0-1", "p0-2", "p0-3", "p0-4"]);
+  expect(await names({ q: "ศรีสุข" })).toContain("p0-1"); // by name
+  expect(await names({ q: "%" })).toEqual([]); // LIKE wildcards are literal
+  const team1 = await names({ team: String((await db.query.teams.findFirst({ where: eq(teams.displayOrder, 1) }))!.id) });
+  expect(team1.length).toBeGreaterThan(0);
+  expect(team1.every((u) => u === "mentor1" || u.startsWith("p1-"))).toBe(true);
+  expect(await names({ team: "none" })).toEqual(expect.arrayContaining(["demo-po", "demo-scrummaster", "admin2"]));
+  expect(await names({ role: "mentor", team: String(team0) })).toEqual(["demo-mentor", "mentor0"]);
+  await setUserActive(admin, playerId, false);
+  expect(await names({ status: "inactive" })).toEqual(["p0-1"]);
+  // Garbage is ignored rather than failing the page.
+  expect((await listUsers(admin, { team: "99999999999", role: "boss", status: "x", q: "a".repeat(500) })).length).toBeGreaterThan(0);
+});

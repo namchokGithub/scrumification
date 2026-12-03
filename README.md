@@ -1,7 +1,7 @@
-# Scrumification
+# MakulScrum
 
 เว็บแอปเปลี่ยน Scrum ให้เป็นเกมสำหรับค่ายนักศึกษา ผู้เล่นแบ่งเป็นทีม ("มกุล" 0–9) สะสมแต้มจากการเช็กอินกิจกรรมและ achievement แล้วนำไปแลกของในร้านค้าและแข่งบน leaderboard
-โปรเจกต์นี้กำลัง rewrite จาก CodeIgniter 3 (โค้ดเดิมอยู่ใน `legacy/` ใช้อ้างอิงเท่านั้น) เป็น Next.js fullstack (TypeScript, Drizzle, PostgreSQL, Auth.js)
+โปรเจกต์นี้ (เดิมชื่อ Scrumification) กำลัง rewrite จาก CodeIgniter 3 (โค้ดเดิมอยู่ใน `legacy/` ใช้อ้างอิงเท่านั้น) เป็น Next.js fullstack (TypeScript, Drizzle, PostgreSQL, Auth.js)
 
 สถานะ: slice 1 (scaffold, ฐานข้อมูล, Auth / RBAC, หน้าจัดการผู้ใช้) เสร็จแล้ว
 

@@ -27,8 +27,8 @@ async function team() {
     .values({
       name: "มกุล 0",
       displayOrder: 0,
-      color: "#e11d48",
-      imagePath: "/images/teams/cluster0.png",
+      color: "#06b6d4",
+      imagePath: "/images/teams/makul-0.png",
     })
     .returning();
   return t;

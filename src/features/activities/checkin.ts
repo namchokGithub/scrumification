@@ -1,4 +1,4 @@
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db, type Db, type Tx } from "@/db/client";
 import { achievements, activities, checkIns, teams, users } from "@/db/schema";
@@ -19,6 +19,64 @@ const inputSchema = z.object({
 type ActivityRow = typeof activities.$inferSelect;
 
 const SPENT = "ทีมใช้แต้มไปแล้ว ยกเลิกไม่ได้";
+
+/**
+ * The check-in date (only admins may pick one) and a validator of the activity against the
+ * date/time rules. Callers run the validator before the tx (fast fail) and again on the fresh
+ * row under the lock.
+ */
+function checkInRules(actor: Actor, requested: string | undefined, now: Date) {
+  const today = bangkokDate(now);
+  const admin = isAdmin(actor);
+  if (!admin && requested !== undefined && requested !== today) {
+    throw new DomainError("FORBIDDEN", "เช็กอินย้อนหลังได้เฉพาะ admin");
+  }
+  const date = admin ? (requested ?? today) : today;
+  const validateActivity = (activity: ActivityRow | undefined) => {
+    if (!activity) throw new DomainError("NOT_FOUND", "ไม่พบกิจกรรม");
+    if (!activity.isActive) throw new DomainError("VALIDATION", "กิจกรรมนี้ปิดอยู่");
+    if (date < activity.startDate || date > activity.endDate) {
+      throw new DomainError(
+        "VALIDATION",
+        admin ? "วันที่เลือกไม่อยู่ในช่วงวันที่ของกิจกรรม" : "วันนี้ไม่อยู่ในช่วงวันที่ของกิจกรรม",
+      );
+    }
+    if (!admin) {
+      const time = bangkokTime(now);
+      const range = `${activity.startTime.slice(0, 5)}–${activity.endTime.slice(0, 5)}`;
+      if (time < activity.startTime) {
+        throw new DomainError("VALIDATION", `ยังไม่ถึงเวลาเช็กอิน (${range})`);
+      }
+      if (time > activity.endTime) {
+        throw new DomainError("VALIDATION", `หมดเวลาเช็กอินแล้ว (${range})`);
+      }
+    }
+  };
+  return { date, validateActivity };
+}
+
+/**
+ * Ledger rows for new check-ins: each gets every linked achievement's points split by the team's
+ * active players at this moment (spec 6.3). Call under the team lock, after the users lock.
+ */
+async function checkInLedgerRows(tx: Tx, teamId: number, activityId: number, checkInIds: number[]) {
+  const size = await activePlayerCount(tx, teamId);
+  const linked = await tx
+    .select({ id: achievements.id, points: achievements.points })
+    .from(achievements)
+    .where(and(eq(achievements.kind, "activity"), eq(achievements.activityId, activityId)))
+    .orderBy(achievements.id)
+    // Waits for an in-flight relink (updateAchievement holds FOR UPDATE) and blocks new ones.
+    .for("share");
+  return checkInIds.flatMap((checkInId) =>
+    linked.map((a) => ({
+      kind: "checkin" as const,
+      amount: sql`round(${a.points}::numeric / ${size}, 4)`,
+      achievementId: a.id,
+      checkInId,
+    })),
+  );
+}
 
 export async function toggleCheckIn(
   actor: Actor,
@@ -43,34 +101,7 @@ export async function toggleCheckIn(
     throw new DomainError("FORBIDDEN", "คุณไม่มีสิทธิ์เช็กอินให้ผู้เล่นคนนี้");
   }
 
-  const today = bangkokDate(now);
-  const admin = isAdmin(actor);
-  if (!admin && parsed.date !== undefined && parsed.date !== today) {
-    throw new DomainError("FORBIDDEN", "เช็กอินย้อนหลังได้เฉพาะ admin");
-  }
-  const date = admin ? (parsed.date ?? today) : today;
-
-  // Validates the activity against date/time rules; run before the tx (fast fail) and again on the fresh row under the lock.
-  const validateActivity = (activity: ActivityRow | undefined) => {
-    if (!activity) throw new DomainError("NOT_FOUND", "ไม่พบกิจกรรม");
-    if (!activity.isActive) throw new DomainError("VALIDATION", "กิจกรรมนี้ปิดอยู่");
-    if (date < activity.startDate || date > activity.endDate) {
-      throw new DomainError(
-        "VALIDATION",
-        admin ? "วันที่เลือกไม่อยู่ในช่วงวันที่ของกิจกรรม" : "วันนี้ไม่อยู่ในช่วงวันที่ของกิจกรรม",
-      );
-    }
-    if (!admin) {
-      const time = bangkokTime(now);
-      const range = `${activity.startTime.slice(0, 5)}–${activity.endTime.slice(0, 5)}`;
-      if (time < activity.startTime) {
-        throw new DomainError("VALIDATION", `ยังไม่ถึงเวลาเช็กอิน (${range})`);
-      }
-      if (time > activity.endTime) {
-        throw new DomainError("VALIDATION", `หมดเวลาเช็กอินแล้ว (${range})`);
-      }
-    }
-  };
+  const { date, validateActivity } = checkInRules(actor, parsed.date, now);
 
   validateActivity(
     await exec.query.activities.findFirst({ where: eq(activities.id, parsed.activityId) }),
@@ -167,30 +198,115 @@ export async function toggleCheckIn(
           checkedInBy: actor.id,
         })
         .returning({ id: checkIns.id });
-      // Points are split by the team's active players at this moment (spec 6.3).
-      const size = await activePlayerCount(tx, teamId);
-      const linked = await tx
-        .select({ id: achievements.id, points: achievements.points })
-        .from(achievements)
-        .where(
-          and(eq(achievements.kind, "activity"), eq(achievements.activityId, parsed.activityId)),
-        )
-        .orderBy(achievements.id)
-        // Waits for an in-flight relink (updateAchievement holds FOR UPDATE) and blocks new ones.
-        .for("share");
       await postLedger(tx, {
         teamId,
         createdBy: actor.id,
-        rows: linked.map((a) => ({
-          kind: "checkin" as const,
-          amount: sql`round(${a.points}::numeric / ${size}, 4)`,
-          achievementId: a.id,
-          checkInId: inserted.id,
-        })),
+        rows: await checkInLedgerRows(tx, teamId, parsed.activityId, [inserted.id]),
         insufficientMessage: SPENT,
         now,
       });
       return { status: "checked_in" as const, checkinDate: date };
+    });
+  } catch (e) {
+    if (pgCode(e) === "23505") {
+      throw new DomainError("CONFLICT", "มีการเช็กอินซ้ำพร้อมกัน กรุณาลองใหม่");
+    }
+    throw e;
+  }
+}
+
+const manySchema = z.object({
+  activityId: z.number().int().positive(),
+  teamId: z.number().int().positive(),
+  userIds: z
+    .array(z.number().int().positive())
+    .min(1)
+    .max(100)
+    .refine((ids) => new Set(ids).size === ids.length, "รายชื่อซ้ำ"),
+  date: z.string().refine(isRealDate).optional(),
+});
+
+/**
+ * Checks in several players of one team for one activity in a single transaction ("เช็กอินทั้งทีม").
+ * Same permission, date and time rules as toggleCheckIn. Players already checked in are skipped.
+ * The list is what the caller saw: if any listed player has left the team, been deactivated or
+ * isn't a player, the whole batch is refused so nobody is checked in by surprise.
+ */
+export async function checkInMany(
+  actor: Actor,
+  input: unknown,
+  opts: { now?: Date; db?: Db | Tx } = {},
+): Promise<{ checkedIn: number; skipped: number; checkinDate: string }> {
+  const exec = opts.db ?? db;
+  const now = opts.now ?? new Date();
+  const parsed = manySchema.parse(input);
+  if (!canCheckIn(actor, parsed.teamId)) {
+    throw new DomainError("FORBIDDEN", "คุณไม่มีสิทธิ์เช็กอินให้ทีมนี้");
+  }
+  const { date, validateActivity } = checkInRules(actor, parsed.date, now);
+  validateActivity(await exec.query.activities.findFirst({ where: eq(activities.id, parsed.activityId) }));
+  const ids = [...parsed.userIds].sort((a, b) => a - b);
+
+  try {
+    return await exec.transaction(async (tx) => {
+      // Same lock order as toggleCheckIn: team, then players, then activity, then achievements.
+      await tx.select({ id: teams.id }).from(teams).where(eq(teams.id, parsed.teamId)).for("update");
+      const players = await tx
+        .select({ id: users.id, teamId: users.teamId, role: users.role, isActive: users.isActive })
+        .from(users)
+        .where(inArray(users.id, ids))
+        .orderBy(users.id)
+        .for("share");
+      const valid = (p: (typeof players)[number]) => p.role === "player" && p.isActive && p.teamId === parsed.teamId;
+      if (players.length !== ids.length || !players.every(valid)) {
+        throw new DomainError("CONFLICT", "รายชื่อผู้เล่นเปลี่ยนไป กรุณาโหลดหน้าใหม่");
+      }
+      const [freshActivity] = await tx
+        .select()
+        .from(activities)
+        .where(eq(activities.id, parsed.activityId))
+        .for("share");
+      validateActivity(freshActivity);
+      const already = await tx
+        .select({ userId: checkIns.userId })
+        .from(checkIns)
+        .where(
+          and(
+            eq(checkIns.activityId, parsed.activityId),
+            inArray(checkIns.userId, ids),
+            eq(checkIns.checkinDate, date),
+            isNull(checkIns.cancelledAt),
+          ),
+        );
+      const done = new Set(already.map((r) => r.userId));
+      const todo = ids.filter((id) => !done.has(id));
+      if (todo.length > 0) {
+        const inserted = await tx
+          .insert(checkIns)
+          .values(
+            todo.map((userId) => ({
+              activityId: parsed.activityId,
+              userId,
+              checkinDate: date,
+              checkedInAt: now,
+              checkedInBy: actor.id,
+            })),
+          )
+          .returning({ id: checkIns.id });
+        await postLedger(tx, {
+          teamId: parsed.teamId,
+          createdBy: actor.id,
+          rows: await checkInLedgerRows(
+            tx,
+            parsed.teamId,
+            parsed.activityId,
+            inserted.map((r) => r.id),
+          ),
+          insufficientMessage: SPENT,
+          now,
+        });
+      }
+      return { checkedIn: todo.length, skipped: done.size, checkinDate: date };
     });
   } catch (e) {
     if (pgCode(e) === "23505") {

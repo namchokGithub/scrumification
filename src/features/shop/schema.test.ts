@@ -65,3 +65,12 @@ test("price must be a whole number 1–100000", () => {
     expect(shopItemInputSchema.safeParse({ ...common, price }).success).toBe(false);
   }
 });
+
+test("a chosen preset image is kept; an unknown path is refused; blank falls back to the type's image", () => {
+  expect(shopItemInputSchema.parse({ ...common, imagePath: "/images/items/special.png" }).imagePath).toBe(
+    "/images/items/special.png",
+  );
+  expect(errorsOf({ ...common, imagePath: "/etc/passwd" }).imagePath).toEqual(["กรุณาเลือกรูปไอเทม"]);
+  expect(errorsOf({ ...common, imagePath: "https://example.com/x.png" }).imagePath).toEqual(["กรุณาเลือกรูปไอเทม"]);
+  expect(shopItemInputSchema.parse({ ...common, imagePath: "" }).imagePath).toBe("/images/items/common.png");
+});

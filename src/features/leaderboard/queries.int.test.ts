@@ -15,7 +15,7 @@ test("ranks by earned points with RANK() ties, ignoring purchases", async () => 
     ["มกุล 1", 4, "60.0000"], ["มกุล 4", 4, "60.0000"],
     ["มกุล 5", 6, "0.0000"], ["มกุล 6", 6, "0.0000"], ["มกุล 7", 6, "0.0000"], ["มกุล 8", 6, "0.0000"], ["มกุล 9", 6, "0.0000"],
   ]);
-  expect(r[0]).toMatchObject({ color: expect.stringMatching(/^#/), imagePath: "/images/teams/cluster0.png" });
+  expect(r[0]).toMatchObject({ color: expect.stringMatching(/^#/), imagePath: "/images/teams/makul-0.png" });
 });
 
 test("teams without active players are not ranked", async () => {

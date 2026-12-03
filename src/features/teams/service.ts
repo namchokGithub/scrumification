@@ -6,7 +6,9 @@ import { DomainError } from "@/lib/errors";
 import { pgCode } from "@/lib/pg-error";
 import { assertAdmin, type Actor } from "@/lib/permissions";
 
-export const TEAM_IMAGES = Array.from({ length: 10 }, (_, n) => `/images/teams/cluster${n}.png`);
+import { TEAM_IMAGES } from "./identity";
+
+export { TEAM_IMAGES };
 
 export const teamInputSchema = z.object({
   name: z.string({ error: "กรุณากรอกชื่อทีม" }).trim().min(1, "กรุณากรอกชื่อทีม").max(50, "ชื่อทีมยาวเกินไป"),

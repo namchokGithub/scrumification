@@ -11,7 +11,7 @@ test("scrummaster creates a player who can then log in", async ({ page, browser 
   await page.getByLabel("ชื่อผู้ใช้").fill("e2e-new");
   await page.getByLabel("รหัสผ่าน").fill("password1");
   await page.getByRole("button", { name: "บันทึก" }).click();
-  await expect(page.getByRole("cell", { name: "e2e-new" })).toBeVisible();
+  await expect(page.getByRole("cell", { name: "e2e-new", exact: true })).toBeVisible();
   const other = await browser.newPage();
   await login(other, "e2e-new", "password1");
   await expect(other.getByRole("heading", { name: "สวัสดี ผู้เล่นใหม่" })).toBeVisible();

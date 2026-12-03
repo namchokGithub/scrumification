@@ -4,7 +4,7 @@ Shared instructions for AI coding agents working in this repository. These instr
 
 ## Project Summary
 
-- **Project:** Scrumification (Scrum + Gamification)
+- **Project:** MakulScrum (Scrum + Gamification; formerly Scrumification — the folder, package, and database names still use `scrumification`)
 - **Description:** Web app that gamifies Scrum for a student camp. Players are grouped into teams ("มกุล" 0–9) that earn points from activity check-ins and achievements, spend them in a shop, and compete on a leaderboard. ScrumMaster/Administrator manage the game. The project is being **rewritten from a legacy CodeIgniter 3 app to Next.js fullstack**; the legacy code in `legacy/` is the behavioral reference. v1 goal is feature parity with the legacy app (fixing its known bugs), built as a public portfolio project; better UX/UI comes after parity.
 - **Core Features:** Login and role-based access (teams, team mentors, ProductOwner, ScrumMaster, Administrator); activity check-in within date/time windows; team points from achievements; shop with item types (Common / Daily / Special) and an item-use approval flow; team and individual leaderboard; Kanban board and work assignment; admin management for users (incl. CSV import), groups, roles, activities, achievements, shop, work; activity and achievement reports.
 - **Requirements:** `docs/legacy-context.md` (legacy architecture, roles, game logic, known bugs) and `legacy/database/schema.sql` (legacy schema, no data)
@@ -26,6 +26,31 @@ Next.js app is scaffolded at the repo root (slice 1: scaffold, database, auth, a
 - **Deployment:** Vercel (app) + Supabase (PostgreSQL only; no Supabase Auth). See `docs/handoff.md` for connection and security requirements
 
 Legacy stack (current code in repo, reference only): PHP 7.4, CodeIgniter 3.1.4, MariaDB 10.4 (`mysqli`), AdminLTE 2.4.18 (Bootstrap 3 + jQuery), Robot Framework + SeleniumLibrary.
+
+## UI/UX Theme — Modern Gaming
+
+- Modern Gaming and Esports-inspired design with a clean, professional dashboard experience.
+- Use System theme Mode as the default, with Light, Dark Mode support.
+- Use Deep Navy backgrounds, Indigo primary colors, Cyan highlights, and Gold for rewards.
+- Apply subtle gradients, glowing accents, rounded cards, and smooth micro-interactions.
+- Each team has its own identity, using its existing animal logo and unique color.
+- Use `src/assets/images/MakulScrum-{0-9}.png` as the color reference for each team:
+  - Team 0: cyan
+  - Team 1: orange
+  - Team 2: pink
+  - Team 3: green
+  - Team 4: purple
+  - Team 5: blue
+  - Team 6: red
+  - Team 7: gold
+  - Team 8: violet
+  - Team 9: turquoise
+- Staff accounts (ScrumMaster, Administrator) use a blue primary with red as the second brand color across the app, plus a "ทีมงาน" badge (`data-theme-staff` in `app-shell.tsx`, tokens in `globals.css`).
+- Present points as in-game currency, achievements as collectible badges, and the leaderboard as competitive rankings.
+- Use gaming-inspired elements without compromising usability, readability, or accessibility.
+- Keep the interface responsive, consistent, and uncluttered.
+- Avoid excessive neon effects, heavy animations, and unnecessary visual complexity.
+- Preserve existing business logic and prioritize feature parity before major UX enhancements.
 
 ### Dependency Rules
 
@@ -133,7 +158,8 @@ scrumification/
         teams/            # Teams list page
         teams/[id]/       # Team page
       api/auth/[...nextauth]/  # Auth.js route handler
-    components/           # app-shell.tsx, team-switcher.tsx, confirm-button.tsx; ui/ holds shadcn/ui components
+    assets/images/        # Brand logo and team badge artwork (design source; badges are copied to public/images/teams/makul-{n}.png)
+    components/           # app-shell.tsx, team-switcher.tsx, confirm-button.tsx, theme-provider/theme-toggle (next-themes), team-badge.tsx, points.tsx (points as currency); nav/ holds the menus (main, admin, phone sheet); ui/ holds shadcn/ui components
     db/                   # Drizzle client, schema, reset helper; seed/ holds fictional demo data
     features/             # Business logic per feature: achievements, activities (schema, service, checkin, queries), auth, individual-awards, leaderboard, points (ledger, queries), reports, settings, shop (items, purchases, item-use requests), special-awards, teams (queries, service), users (service, queries, schema, CSV import, tests), works
     lib/                  # Shared helpers: permissions, session, password, username, errors, action-result, run-action, pg-error, time (Asia/Bangkok), points (formatPoints), shop-labels, team-picker, role-labels, utils

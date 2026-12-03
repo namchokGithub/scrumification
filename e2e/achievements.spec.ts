@@ -1,10 +1,10 @@
 import { expect, test } from "@playwright/test";
-import { login } from "./helpers";
+import { login, openAdmin } from "./helpers";
 
 test("admin creates an activity achievement", async ({ page }) => {
   await login(page, "demo-scrummaster");
   await expect(page).toHaveURL("/");
-  await page.getByRole("link", { name: "จัดการ achievement" }).click();
+  await openAdmin(page, "Achievement");
   await page.getByRole("button", { name: "เพิ่ม achievement" }).click();
   await page.getByLabel("ชื่อ achievement").fill("ตรงเวลา E2E");
   await page.getByLabel("แต้ม").fill("40");
@@ -31,7 +31,7 @@ test("used achievement can't be deleted and its type/activity are locked", async
 test("admin awards and revokes a special award", async ({ page }) => {
   await login(page, "demo-scrummaster");
   await expect(page).toHaveURL("/");
-  await page.getByRole("link", { name: "รางวัลพิเศษ" }).click();
+  await openAdmin(page, "รางวัลพิเศษ");
   await expect(page.getByRole("heading", { name: "รางวัลพิเศษ" })).toBeVisible();
   await page.getByLabel("ทีม", { exact: true }).selectOption({ label: "มกุล 9" });
   await page.getByLabel("รางวัล").selectOption({ label: "ช่วยเหลือทีมอื่น (100 แต้ม)" });

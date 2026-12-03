@@ -17,12 +17,12 @@ beforeEach(async () => {
   mentor = { id: m.id, role: "mentor", teamId: m.teamId };
   team9 = (await listTeams())[9].id;
 });
-const input = { name: " ทีมใหม่ ", color: "#AABBCC", imagePath: "/images/teams/cluster3.png" };
+const input = { name: " ทีมใหม่ ", color: "#AABBCC", imagePath: "/images/teams/makul-3.png" };
 
 test("admin updates name, color (lowercased) and image", async () => {
   await updateTeam(admin, team9, input);
   expect(await db.query.teams.findFirst({ where: eq(teams.id, team9) })).toMatchObject({
-    name: "ทีมใหม่", color: "#aabbcc", imagePath: "/images/teams/cluster3.png",
+    name: "ทีมใหม่", color: "#aabbcc", imagePath: "/images/teams/makul-3.png",
   });
 });
 
